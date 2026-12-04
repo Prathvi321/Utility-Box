@@ -55,6 +55,8 @@ export default function ImageToSvg() {
     const [pan, setPan] = useState({ x: 0, y: 0 });
     const isPanningRef = useRef(false);
     const panStartRef = useRef({ x: 0, y: 0 });
+    const originalPaneRef = useRef(null);
+    const svgPaneRef = useRef(null);
 
     const cornerAngle = useMemo(() => {
         // Higher sharpness (100) => smaller angle threshold (15 deg) => more corners preserved
@@ -254,11 +256,21 @@ export default function ImageToSvg() {
     };
 
     /* ── Synced Zoom & Pan Handlers ── */
-    const handleWheel = (e) => {
-        e.preventDefault();
-        const delta = e.deltaY < 0 ? 1.15 : 0.87;
-        setZoom(z => Math.min(8, Math.max(0.25, Number((z * delta).toFixed(2)))));
-    };
+    useEffect(() => {
+        const onWheelNative = (e) => {
+            e.preventDefault();
+            const delta = e.deltaY < 0 ? 1.15 : 0.87;
+            setZoom(z => Math.min(8, Math.max(0.25, Number((z * delta).toFixed(2)))));
+        };
+        const el1 = originalPaneRef.current;
+        const el2 = svgPaneRef.current;
+        if (el1) el1.addEventListener('wheel', onWheelNative, { passive: false });
+        if (el2) el2.addEventListener('wheel', onWheelNative, { passive: false });
+        return () => {
+            if (el1) el1.removeEventListener('wheel', onWheelNative);
+            if (el2) el2.removeEventListener('wheel', onWheelNative);
+        };
+    }, [sourceUrl]);
 
     const handlePointerDown = (e) => {
         isPanningRef.current = true;
@@ -694,7 +706,7 @@ export default function ImageToSvg() {
                                     <span className="text-stone-400">Drag to pan • Scroll to zoom</span>
                                 </div>
                                 <div
-                                    onWheel={handleWheel}
+                                    ref={originalPaneRef}
                                     onPointerDown={handlePointerDown}
                                     onPointerMove={handlePointerMove}
                                     onPointerUp={handlePointerUp}
@@ -722,7 +734,7 @@ export default function ImageToSvg() {
                                     <span className="text-stone-400">Synced view</span>
                                 </div>
                                 <div
-                                    onWheel={handleWheel}
+                                    ref={svgPaneRef}
                                     onPointerDown={handlePointerDown}
                                     onPointerMove={handlePointerMove}
                                     onPointerUp={handlePointerUp}

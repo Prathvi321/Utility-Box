@@ -415,14 +415,15 @@ async function initPyodide() {
         self.postMessage({ type: 'load_progress', percent: 10, message: `Loading Pyodide v${PYODIDE_VERSION} runtime...` });
         importScripts(`${PYODIDE_BASE_URL}pyodide.js`);
 
-        pyodide = await loadPyodide({ indexURL: PYODIDE_BASE_URL });
+        const py = await loadPyodide({ indexURL: PYODIDE_BASE_URL });
 
         self.postMessage({ type: 'load_progress', percent: 40, message: 'Loading numpy, scipy, Pillow, OpenCV & scikit-learn...' });
-        await pyodide.loadPackage(['numpy', 'scipy', 'scikit-learn', 'opencv-python', 'pillow']);
+        await py.loadPackage(['numpy', 'scipy', 'scikit-learn', 'opencv-python', 'pillow']);
 
         self.postMessage({ type: 'load_progress', percent: 90, message: 'Compiling vectorization pipeline...' });
-        pyodide.runPython(PYTHON_PIPELINE);
+        py.runPython(PYTHON_PIPELINE);
 
+        pyodide = py;
         self.postMessage({ type: 'load_progress', percent: 100, message: 'Ready!' });
         self.postMessage({ type: 'ready' });
         return pyodide;
@@ -452,7 +453,11 @@ self.onmessage = async (event) => {
                 self.postMessage({ type: 'step_progress', id, step, total, message });
             };
 
-            const vectorizeFn = py.globals.get('vectorize_image');
+            let vectorizeFn = py.globals.get('vectorize_image');
+            if (typeof vectorizeFn !== 'function') {
+                py.runPython(PYTHON_PIPELINE);
+                vectorizeFn = py.globals.get('vectorize_image');
+            }
             const resultJson = vectorizeFn(pyBytes, JSON.stringify(params || {}), progressCb);
             pyBytes.destroy();
             vectorizeFn.destroy();

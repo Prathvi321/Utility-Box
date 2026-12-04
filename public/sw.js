@@ -42,9 +42,10 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Bypass external APIs and Netlify functions
+  // Bypass external APIs, Netlify functions, and Pyodide CDN
   if (
     url.pathname.startsWith('/.netlify/functions/') ||
+    url.hostname === 'cdn.jsdelivr.net' ||
     url.href.includes('dns.google') ||
     url.href.includes('rdap.org') ||
     url.href.includes('api.allorigins.win')
@@ -55,8 +56,9 @@ self.addEventListener('fetch', (event) => {
   // HTML Page Navigation requests (fallback to /index.html if offline)
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(() => {
-        return caches.match(OFFLINE_URL);
+      fetch(request).catch(async () => {
+        const cached = await caches.match(OFFLINE_URL);
+        return cached || Response.error();
       })
     );
     return;
@@ -78,12 +80,9 @@ self.addEventListener('fetch', (event) => {
           });
         }
         return networkResponse;
-      }).catch((err) => {
-        // Silent catch for network request failure (when offline)
-        console.debug('Service Worker fetch failed (likely offline):', err.message);
       });
 
-      return cachedResponse || fetchPromise;
+      return cachedResponse || fetchPromise.catch(() => cachedResponse || Response.error());
     })
   );
 });
