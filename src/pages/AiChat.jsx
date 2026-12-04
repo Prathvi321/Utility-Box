@@ -1926,16 +1926,27 @@ const GeneratePdfFromTextWidget = ({ args }) => {
   );
 };
 
+const WELCOME_MESSAGE = {
+  id: 'welcome',
+  role: 'model',
+  content: 'Hello! I am Utility box AI. Ask me anything or pick a tool below — I can run all 23 platform utilities inline (PDFs, Image to SVG, Document to PDF, Compression, QR codes, Invoices, TTS, and more).',
+  type: 'text'
+};
+
+const QUICK_PROMPTS = [
+  'Convert PNG to SVG',
+  'Merge PDF files',
+  'Compress an image',
+  'Convert Word or Excel to PDF',
+  'Generate a QR code',
+  'Create a GST invoice',
+  'Remove image background',
+  'Convert text to speech'
+];
+
 // --- Main AI Chat Component ---
 const AiChat = () => {
-  const [messages, setMessages] = useState([
-    {
-      id: 'welcome',
-      role: 'model',
-      content: 'Hello! I am your Utility box AI Assistant. I can help answer questions or execute tools for you such as PDF Page Extraction, QR Code Generation (with custom logos!), Image Compression, PDF Merging, Text-to-Speech audio, or any other platform utility. How can I help you today?',
-      type: 'text'
-    }
-  ]);
+  const [messages, setMessages] = useState([WELCOME_MESSAGE]);
   const [inputText, setInputText] = useState('');
   const [attachedFiles, setAttachedFiles] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -1971,7 +1982,13 @@ const AiChat = () => {
 
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
       const list = Array.from(e.dataTransfer.files);
-      const validFiles = list.filter(f => f.type.startsWith('image/') || f.type === 'application/pdf');
+      const validExt = /\.(png|jpe?g|webp|gif|pdf|docx|pptx|xlsx|xls|csv|txt|md|mp4|webm|mov)$/i;
+      const validFiles = list.filter(f =>
+        f.type.startsWith('image/') ||
+        f.type.startsWith('video/') ||
+        f.type === 'application/pdf' ||
+        validExt.test(f.name)
+      );
       if (validFiles.length > 0) {
         const newFiles = validFiles.map(f => ({
           id: Math.random().toString(36).substr(2, 9),
@@ -2102,7 +2119,14 @@ const AiChat = () => {
       });
 
       if (!response.ok) {
-        throw new Error(`Agent API request failed: ${response.status}`);
+        let errDetail = '';
+        try {
+          const errJson = await response.json();
+          errDetail = errJson?.error || '';
+        } catch {
+          // ignore
+        }
+        throw new Error(`Agent API request failed: ${response.status}${errDetail ? ` (${errDetail})` : ''}`);
       }
 
       const data = await response.json();
@@ -2249,14 +2273,27 @@ const AiChat = () => {
   return (
     <div className="flex-1 flex flex-col h-full overflow-hidden bg-stone-50/20">
       {/* Service Header Row */}
-      <div className="compact-service-header pb-3 border-b border-stone-200/50 mb-3 flex-shrink-0">
-        <div className="header-icon bg-gradient-to-br from-sage-100 to-sage-200 text-sage-700 border border-sage-300/40">
-          <Sparkles size={20} className="animate-pulse" />
+      <div className="compact-service-header justify-between pb-3 border-b border-stone-200/50 mb-3 flex-shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="header-icon bg-gradient-to-br from-sage-100 to-sage-200 text-sage-700 border border-sage-300/40">
+            <Sparkles size={20} className="animate-pulse" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-stone-900 font-black tracking-tight leading-none text-xl sm:text-2xl">Utility box AI</h1>
+            <p className="text-xs text-stone-500 font-semibold leading-tight mt-1 truncate">Prompt the AI to run any of the 23 tools inline.</p>
+          </div>
         </div>
-        <div className="min-w-0">
-          <h1 className="text-stone-900 font-black tracking-tight leading-none text-xl sm:text-2xl">Utility box AI</h1>
-          <p className="text-xs text-stone-500 font-semibold leading-tight mt-1">Prompt the AI to do tasks, generate assets, or execute core tools inline.</p>
-        </div>
+        {messages.length > 1 && (
+          <button
+            type="button"
+            onClick={() => { setMessages([WELCOME_MESSAGE]); setAttachedFiles([]); }}
+            className="px-3 py-1.5 bg-white hover:bg-stone-100 text-stone-600 border border-stone-200 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors shrink-0"
+            title="Start a new chat"
+          >
+            <RotateCcw size={13} />
+            <span className="hidden sm:inline">New Chat</span>
+          </button>
+        )}
       </div>
 
       {/* Main Chat Layout container */}
@@ -2283,7 +2320,7 @@ const AiChat = () => {
                 <FileUp size={32} className="text-white" />
               </motion.div>
               <h3 className="text-xl font-black tracking-tight">Drop files to attach</h3>
-              <p className="text-sm font-semibold text-sage-200 mt-1.5">Attach images and PDF documents instantly</p>
+              <p className="text-sm font-semibold text-sage-200 mt-1.5">Images, PDFs, Word, PowerPoint, Excel, Text, or Videos</p>
             </motion.div>
           )}
         </AnimatePresence>
@@ -2297,7 +2334,7 @@ const AiChat = () => {
                 key={msg.id} 
                 className={`flex w-full ${isUser ? 'justify-end' : 'justify-start'} animate-in fade-in slide-in-from-bottom-2 duration-300`}
               >
-                <div className={`max-w-[85%] sm:max-w-[75%] rounded-[1.5rem] p-4 flex flex-col ${
+                <div className={`min-w-0 max-w-[92%] sm:max-w-[78%] rounded-[1.5rem] p-4 flex flex-col ${
                   isUser 
                     ? 'bg-sage-900 text-white rounded-tr-none shadow-md shadow-sage-900/10' 
                     : msg.isError 
@@ -2333,6 +2370,22 @@ const AiChat = () => {
               </div>
             );
           })}
+
+          {/* Quick Prompt Suggestions on empty/welcome state */}
+          {messages.length === 1 && !isLoading && (
+            <div className="flex flex-wrap gap-2 pt-1">
+              {QUICK_PROMPTS.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  onClick={() => setInputText(prompt)}
+                  className="px-3 py-1.5 bg-white hover:bg-sage-50 text-stone-700 hover:text-sage-800 border border-stone-200 hover:border-sage-300 rounded-full text-xs font-semibold shadow-sm transition-all"
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* AI Loader bubble */}
           {isLoading && (
@@ -2381,7 +2434,7 @@ const AiChat = () => {
                 multiple
                 ref={fileInputRef}
                 onChange={handleFileChange}
-                accept="image/*,.pdf"
+                accept="image/*,video/*,.pdf,.docx,.pptx,.xlsx,.xls,.csv,.txt,.md"
                 className="hidden"
               />
               <button
@@ -2389,7 +2442,7 @@ const AiChat = () => {
                 onClick={handleAttachmentBtnClick}
                 disabled={isLoading}
                 className="p-3 text-stone-500 hover:text-sage-750 hover:bg-stone-100 rounded-xl transition-colors disabled:opacity-50"
-                title="Attach Images or PDFs"
+                title="Attach Images, PDFs, Documents, or Videos"
               >
                 <Paperclip className="w-5 h-5" />
               </button>

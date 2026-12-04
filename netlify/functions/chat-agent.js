@@ -405,64 +405,71 @@ export async function handler(event, context) {
             }]
         });
 
-        const options = {
-            hostname: 'generativelanguage.googleapis.com',
-            path: `/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Content-Length': Buffer.byteLength(postData)
-            }
-        };
+        const MODELS = [
+            'gemini-3-flash',
+            'gemini-2.5-flash',
+            'gemini-2.5-flash-lite'
+        ];
 
-        return new Promise((resolve) => {
+        const callModel = (model) => new Promise((resolve) => {
+            const options = {
+                hostname: 'generativelanguage.googleapis.com',
+                path: `/v1beta/models/${model}:generateContent?key=${apiKey}`,
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Content-Length': Buffer.byteLength(postData)
+                }
+            };
+
             const req = https.request(options, (res) => {
                 let data = '';
-
-                res.on('data', (chunk) => {
-                    data += chunk;
-                });
-
-                res.on('end', () => {
-                    if (res.statusCode >= 200 && res.statusCode < 300) {
-                        try {
-                            const result = JSON.parse(data);
-                            resolve({
-                                statusCode: 200,
-                                headers,
-                                body: JSON.stringify(result)
-                            });
-                        } catch (err) {
-                            console.error("Failed to parse Gemini response:", data, err);
-                            resolve({
-                                statusCode: 500,
-                                headers,
-                                body: JSON.stringify({ error: "Failed to parse API response", details: err.message })
-                            });
-                        }
-                    } else {
-                        console.error("Gemini API Error Status:", res.statusCode, "Response Data:", data);
-                        resolve({
-                            statusCode: res.statusCode || 500,
-                            headers,
-                            body: JSON.stringify({ error: `Upstream API Error: ${data}` })
-                        });
-                    }
-                });
+                res.on('data', (chunk) => { data += chunk; });
+                res.on('end', () => resolve({ statusCode: res.statusCode || 500, data }));
             });
 
             req.on('error', (e) => {
-                console.error("Request Error:", e);
-                resolve({
-                    statusCode: 500,
-                    headers,
-                    body: JSON.stringify({ error: `Request Error: ${e.message}` })
-                });
+                resolve({ statusCode: 500, data: JSON.stringify({ error: e.message }) });
             });
 
             req.write(postData);
             req.end();
         });
+
+        let lastResponse = { statusCode: 503, data: '' };
+        for (const model of MODELS) {
+            const res = await callModel(model);
+            lastResponse = res;
+            if (res.statusCode >= 200 && res.statusCode < 300) {
+                try {
+                    const result = JSON.parse(res.data);
+                    return {
+                        statusCode: 200,
+                        headers,
+                        body: JSON.stringify(result)
+                    };
+                } catch (err) {
+                    console.error(`Failed to parse Gemini response from ${model}:`, res.data, err);
+                    return {
+                        statusCode: 500,
+                        headers,
+                        body: JSON.stringify({ error: "Failed to parse API response", details: err.message })
+                    };
+                }
+            }
+            console.warn(`Gemini model ${model} returned ${res.statusCode}, trying next fallback...`);
+            // Only stop early on 400/401/403 (bad request or invalid API key)
+            if (res.statusCode === 400 || res.statusCode === 401 || res.statusCode === 403) {
+                break;
+            }
+        }
+
+        console.error("All Gemini models failed. Last status:", lastResponse.statusCode, "Data:", lastResponse.data);
+        return {
+            statusCode: lastResponse.statusCode || 503,
+            headers,
+            body: JSON.stringify({ error: `Upstream API Error: ${lastResponse.data}` })
+        };
 
     } catch (error) {
         console.error("Function Error:", error);
