@@ -38,7 +38,12 @@ import {
   Play,
   RotateCcw,
   Copy,
-  FileCheck2
+  FileCheck2,
+  Shapes,
+  Stamp,
+  Receipt,
+  FileCode,
+  Images
 } from 'lucide-react';
 import { motion, AnimatePresence, Reorder } from 'framer-motion';
 import qrcode from 'qrcode-generator';
@@ -2160,7 +2165,7 @@ const AiChat = () => {
       case 'generate_pdf_from_text':
         return <GeneratePdfFromTextWidget args={args} />;
       case 'pdf_to_images':
-        return <p className="text-[10px] text-stone-500 italic">Open the page tool or upload your PDF below to render pages to images.</p>;
+        return <PdfToImagesWidget initialFiles={msg.parentUserFiles} />;
 
       // QR Code
       case 'generate_qr_code':
@@ -2227,6 +2232,14 @@ const AiChat = () => {
         return <FrameSnapWidget />;
       case 'color_picker':
         return <ColorPickerWidget />;
+      case 'convert_image_to_svg':
+        return <ImageToSvgWidget args={args} initialFiles={msg.parentUserFiles} />;
+      case 'add_watermark':
+        return <WatermarkWidget args={args} initialFiles={msg.parentUserFiles} />;
+      case 'generate_invoice':
+        return <InvoiceWidget args={args} />;
+      case 'markdown_to_pdf':
+        return <MarkdownToPdfWidget args={args} />;
 
       default:
         return null;
@@ -2890,5 +2903,278 @@ const DocumentToPdfWidget = ({ initialFiles }) => {
     </div>
   );
 };
+
+// --- Image to SVG Widget ---
+const ImageToSvgWidget = ({ args, initialFiles }) => {
+  const [imageFile, setImageFile] = useState(null);
+  const [numColors, setNumColors] = useState(args?.numColors || 8);
+  const [status, setStatus] = useState({ running: false, message: '' });
+  const [svgOutput, setSvgOutput] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+  const workerRef = useRef(null);
+
+  useEffect(() => {
+    if (initialFiles && initialFiles.length > 0) {
+      const img = initialFiles.find(f => (f.file?.type || '').startsWith('image/'));
+      if (img) setImageFile(img.file || img);
+    }
+    return () => {
+      if (workerRef.current) workerRef.current.terminate();
+    };
+  }, [initialFiles]);
+
+  const handleVectorize = async () => {
+    if (!imageFile) return;
+    setErrorMsg('');
+    setSvgOutput('');
+    setStatus({ running: true, message: 'Loading Pyodide & tracing...' });
+
+    try {
+      if (workerRef.current) workerRef.current.terminate();
+      const worker = new Worker('/workers/svg-vectorizer.worker.js');
+      workerRef.current = worker;
+
+      const buffer = await imageFile.arrayBuffer();
+      worker.onmessage = (e) => {
+        const msg = e.data;
+        if (msg.type === 'load_progress') {
+          setStatus({ running: true, message: msg.message });
+        } else if (msg.type === 'step_progress') {
+          setStatus({ running: true, message: `Step ${msg.step}/${msg.total}: ${msg.message}` });
+        } else if (msg.type === 'result') {
+          setSvgOutput(msg.result.svg);
+          setStatus({ running: false, message: '' });
+          worker.terminate();
+        } else if (msg.type === 'error') {
+          setErrorMsg(msg.error || 'Vectorization failed.');
+          setStatus({ running: false, message: '' });
+          worker.terminate();
+        }
+      };
+      worker.postMessage({
+        type: 'vectorize',
+        id: 1,
+        imageBytes: buffer,
+        params: { numColors, smoothness: 2.2, speckSize: 60, tolerance: 2.6, cornerAngle: 35 }
+      }, [buffer]);
+    } catch (err) {
+      setErrorMsg('Failed to start SVG vectorizer.');
+      setStatus({ running: false, message: '' });
+    }
+  };
+
+  const downloadSvg = () => {
+    if (!svgOutput) return;
+    const blob = new Blob([svgOutput], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${(imageFile?.name || 'vector').replace(/\.[^.]+$/, '')}.svg`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+  };
+
+  return (
+    <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm mt-3 w-full max-w-md">
+      <div className="flex items-center justify-between mb-3 text-sage-800 font-extrabold text-sm border-b border-stone-100 pb-2">
+        <div className="flex items-center gap-2">
+          <Shapes className="w-4 h-4 text-sage-600" />
+          <span>Image to SVG Vectorizer</span>
+        </div>
+        <Link to="/image-to-svg" className="text-xs text-sage-600 hover:text-sage-800 underline font-bold">
+          Open Full Studio →
+        </Link>
+      </div>
+
+      <div className="space-y-3">
+        {!imageFile ? (
+          <DropZone
+            onFileDrop={(f) => setImageFile(f instanceof FileList ? f[0] : (Array.isArray(f) ? f[0] : f))}
+            accept=".png,.jpg,.jpeg,image/png,image/jpeg"
+            multiple={false}
+            title="Drop PNG or JPG"
+            subtitle="or click to browse"
+          />
+        ) : (
+          <>
+            <div className="flex items-center justify-between text-xs bg-stone-50 p-2 rounded-xl border border-stone-200">
+              <span className="font-bold text-stone-700 truncate max-w-[220px]">{imageFile.name}</span>
+              <button type="button" onClick={() => { setImageFile(null); setSvgOutput(''); }} className="text-stone-400 hover:text-red-500">
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div>
+              <div className="flex justify-between text-[11px] font-bold text-stone-600 mb-1">
+                <span>Colors</span>
+                <span>{numColors}</span>
+              </div>
+              <input type="range" min="2" max="32" value={numColors} onChange={(e) => setNumColors(Number(e.target.value))} className="w-full accent-sage-600" />
+            </div>
+            <button
+              type="button"
+              onClick={handleVectorize}
+              disabled={status.running}
+              className="w-full py-2 bg-sage-900 hover:bg-sage-800 disabled:opacity-50 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2"
+            >
+              {status.running ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Zap className="w-3.5 h-3.5" />}
+              <span>{status.running ? status.message : 'Convert to SVG'}</span>
+            </button>
+          </>
+        )}
+
+        {svgOutput && (
+          <div className="space-y-2 pt-2 border-t border-stone-100">
+            <div className="p-2 bg-stone-50 border border-stone-200 rounded-xl flex justify-center max-h-48 overflow-hidden [&>svg]:max-h-44 [&>svg]:w-auto" dangerouslySetInnerHTML={{ __html: svgOutput }} />
+            <button type="button" onClick={downloadSvg} className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5">
+              <Download className="w-3.5 h-3.5" /> Download SVG
+            </button>
+          </div>
+        )}
+
+        {errorMsg && <p className="text-xs text-red-600 font-semibold">{errorMsg}</p>}
+      </div>
+    </div>
+  );
+};
+
+// --- Watermark Adder Widget ---
+const WatermarkWidget = ({ args, initialFiles }) => {
+  const [imageFile, setImageFile] = useState(null);
+  const [text, setText] = useState(args?.text || 'UtilityBox');
+  const [outputUrl, setOutputUrl] = useState('');
+
+  useEffect(() => {
+    if (initialFiles && initialFiles.length > 0) {
+      const img = initialFiles.find(f => (f.file?.type || '').startsWith('image/'));
+      if (img) setImageFile(img.file || img);
+    }
+  }, [initialFiles]);
+
+  const applyWatermark = () => {
+    if (!imageFile) return;
+    const img = new Image();
+    const srcUrl = URL.createObjectURL(imageFile);
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      const fontSize = Math.max(20, Math.round(img.width * 0.05));
+      ctx.font = `bold ${fontSize}px Inter, sans-serif`;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.lineWidth = Math.max(2, fontSize * 0.06);
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'bottom';
+      ctx.strokeText(text || 'Watermark', img.width - 24, img.height - 24);
+      ctx.fillText(text || 'Watermark', img.width - 24, img.height - 24);
+      setOutputUrl(canvas.toDataURL('image/png'));
+      URL.revokeObjectURL(srcUrl);
+    };
+    img.src = srcUrl;
+  };
+
+  return (
+    <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm mt-3 w-full max-w-md">
+      <div className="flex items-center justify-between mb-3 text-sage-800 font-extrabold text-sm border-b border-stone-100 pb-2">
+        <div className="flex items-center gap-2">
+          <Stamp className="w-4 h-4 text-sage-600" />
+          <span>Watermark Adder</span>
+        </div>
+        <Link to="/watermark-adder" className="text-xs text-sage-600 hover:text-sage-800 underline font-bold">
+          Open Full Studio →
+        </Link>
+      </div>
+      <div className="space-y-3">
+        {!imageFile ? (
+          <DropZone
+            onFileDrop={(f) => setImageFile(f instanceof FileList ? f[0] : (Array.isArray(f) ? f[0] : f))}
+            accept="image/*"
+            multiple={false}
+            title="Drop image to watermark"
+            subtitle="or click to browse"
+          />
+        ) : (
+          <>
+            <input
+              type="text"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder="Watermark text..."
+              className="w-full px-3 py-2 text-xs font-semibold bg-stone-50 border border-stone-200 rounded-xl"
+            />
+            <button type="button" onClick={applyWatermark} className="w-full py-2 bg-sage-900 hover:bg-sage-800 text-white rounded-xl text-xs font-bold">
+              Apply Watermark
+            </button>
+          </>
+        )}
+        {outputUrl && (
+          <div className="space-y-2 pt-2 border-t border-stone-100">
+            <img src={outputUrl} alt="Watermarked" className="w-full max-h-44 object-contain rounded-xl border border-stone-200" />
+            <a href={outputUrl} download="watermarked.png" className="w-full flex items-center justify-center gap-2 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold">
+              <Download className="w-3.5 h-3.5" /> Download Image
+            </a>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// --- PDF to Images Widget ---
+const PdfToImagesWidget = ({ initialFiles }) => {
+  const pdf = initialFiles?.find(f => (f.file?.type || f.type) === 'application/pdf');
+  return (
+    <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm mt-3 w-full max-w-md">
+      <div className="flex items-center gap-2 mb-3 text-sage-800 font-extrabold text-sm border-b border-stone-100 pb-2">
+        <Images className="w-4 h-4 text-sage-600" />
+        <span>PDF to Images Converter</span>
+      </div>
+      <p className="text-xs text-stone-600 mb-3">
+        {pdf ? `Ready to extract pages from "${pdf.name}".` : 'Extract high-resolution PNG/JPG pages from any PDF as a ZIP archive.'}
+      </p>
+      <Link to="/pdf-to-images" className="w-full flex items-center justify-center gap-2 py-2.5 bg-sage-900 hover:bg-sage-800 text-white rounded-xl text-xs font-bold transition-all">
+        <Zap className="w-3.5 h-3.5" /> Open PDF to Images Studio
+      </Link>
+    </div>
+  );
+};
+
+// --- Invoice Generator Widget ---
+const InvoiceWidget = ({ args }) => (
+  <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm mt-3 w-full max-w-md">
+    <div className="flex items-center gap-2 mb-3 text-sage-800 font-extrabold text-sm border-b border-stone-100 pb-2">
+      <Receipt className="w-4 h-4 text-sage-600" />
+      <span>GST Invoice Generator</span>
+    </div>
+    <p className="text-xs text-stone-600 mb-3">
+      {args?.storeName || args?.customerName
+        ? `Drafting GST invoice${args.storeName ? ` for ${args.storeName}` : ''}${args.customerName ? ` → ${args.customerName}` : ''}.`
+        : 'Create professional GST invoices with automatic tax calculations and instant PDF/image export.'}
+    </p>
+    <Link to="/invoice-generator" className="w-full flex items-center justify-center gap-2 py-2.5 bg-sage-900 hover:bg-sage-800 text-white rounded-xl text-xs font-bold transition-all">
+      <Zap className="w-3.5 h-3.5" /> Open GST Invoice Studio
+    </Link>
+  </div>
+);
+
+// --- Markdown to PDF Widget ---
+const MarkdownToPdfWidget = ({ args }) => (
+  <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm mt-3 w-full max-w-md">
+    <div className="flex items-center gap-2 mb-3 text-sage-800 font-extrabold text-sm border-b border-stone-100 pb-2">
+      <FileCode className="w-4 h-4 text-sage-600" />
+      <span>Markdown to PDF Studio</span>
+    </div>
+    {args?.markdown && (
+      <pre className="text-[11px] font-mono bg-stone-50 border border-stone-200 rounded-xl p-2.5 max-h-32 overflow-y-auto mb-3 text-stone-700 whitespace-pre-wrap">
+        {args.markdown}
+      </pre>
+    )}
+    <Link to="/markdown-to-pdf" className="w-full flex items-center justify-center gap-2 py-2.5 bg-sage-900 hover:bg-sage-800 text-white rounded-xl text-xs font-bold transition-all">
+      <Zap className="w-3.5 h-3.5" /> Open Markdown to PDF Studio
+    </Link>
+  </div>
+);
 
 export default AiChat;

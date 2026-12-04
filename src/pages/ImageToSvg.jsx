@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
-    Shapes, Upload, Download, RefreshCw, X, AlertCircle, ShieldCheck,
+    Shapes, Upload, Download, RefreshCw, X, AlertCircle,
     ZoomIn, ZoomOut, RotateCcw, Trash2, GitMerge, Sliders, Palette,
-    Loader2, Sparkles, Check
+    Loader2, Check
 } from 'lucide-react';
 import DropZone from '../components/DropZone';
 
@@ -199,19 +199,6 @@ export default function ImageToSvg() {
         runVectorize(file);
     };
 
-    const handleLoadSample = async () => {
-        try {
-            setError('');
-            const res = await fetch('/sample.png');
-            if (!res.ok) throw new Error('Sample image not found.');
-            const blob = await res.blob();
-            const file = new File([blob], 'sample.png', { type: 'image/png' });
-            handleFileSelected(file);
-        } catch (err) {
-            setError('Could not load sample.png.');
-        }
-    };
-
     /* ── Palette Editor Actions ── */
     const handleRecolor = (id, newHex) => {
         setLayers(prev => prev.map(l => l.id === id ? { ...l, hex: newHex } : l));
@@ -304,31 +291,13 @@ export default function ImageToSvg() {
     return (
         <div className="h-full flex flex-col animate-in fade-in duration-500">
             {/* Compact Header */}
-            <div className="compact-service-header justify-between flex-wrap gap-2">
-                <div className="flex items-center gap-3">
-                    <div className="header-icon bg-sage-100 text-sage-600 border border-sage-200">
-                        <Shapes size={22} />
-                    </div>
-                    <div className="min-w-0">
-                        <h1>Image to SVG</h1>
-                        <p>Convert PNG or JPG into clean, flat-color vector SVGs — 100% private in your browser</p>
-                    </div>
+            <div className="compact-service-header">
+                <div className="header-icon bg-sage-100 text-sage-600 border border-sage-200">
+                    <Shapes size={22} />
                 </div>
-
-                <div className="flex items-center gap-2">
-                    <button
-                        type="button"
-                        onClick={handleLoadSample}
-                        disabled={jobStatus.running}
-                        className="px-3 py-1.5 bg-sage-50 hover:bg-sage-100 text-sage-700 border border-sage-200 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-50"
-                    >
-                        <Sparkles size={13} />
-                        <span>Try sample.png</span>
-                    </button>
-                    <div className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold">
-                        <ShieldCheck size={14} className="text-emerald-600" />
-                        <span>Local Pyodide • Zero Uploads</span>
-                    </div>
+                <div className="min-w-0">
+                    <h1>Image to SVG</h1>
+                    <p>Convert PNG or JPG into clean, flat-color vector SVGs — 100% private in your browser</p>
                 </div>
             </div>
 
@@ -694,7 +663,7 @@ export default function ImageToSvg() {
                             <Shapes size={44} className="stroke-1 mb-3 text-stone-300" />
                             <p className="text-sm font-bold text-stone-600">No image loaded yet</p>
                             <p className="text-xs text-stone-400 max-w-sm mt-1">
-                                Upload a PNG or JPG on the left (or click <strong>Try sample.png</strong>) to vectorize it locally in your browser.
+                                Upload a PNG or JPG on the left to vectorize it locally in your browser.
                             </p>
                         </div>
                     ) : (

@@ -340,6 +340,66 @@ export async function handler(event, context) {
                         parameters: {
                           type: "OBJECT"
                         }
+                    },
+                    {
+                        name: "convert_image_to_svg",
+                        description: "Trigger the Image to SVG vectorizer tool. Call this when the user asks to convert a PNG or JPG image into a flat-color vector SVG.",
+                        parameters: {
+                          type: "OBJECT",
+                          properties: {
+                            numColors: {
+                              type: "NUMBER",
+                              description: "Number of colors to extract (2 to 32, default 8)."
+                            }
+                          }
+                        }
+                    },
+                    {
+                        name: "add_watermark",
+                        description: "Trigger the Watermark Adder tool. Call this when the user asks to add a text watermark or overlay onto an image.",
+                        parameters: {
+                          type: "OBJECT",
+                          properties: {
+                            text: {
+                              type: "STRING",
+                              description: "Watermark text to stamp on the image."
+                            }
+                          }
+                        }
+                    },
+                    {
+                        name: "generate_invoice",
+                        description: "Trigger the GST Invoice Generator tool. Call this when the user asks to create, draft, or generate a GST invoice or bill.",
+                        parameters: {
+                          type: "OBJECT",
+                          properties: {
+                            storeName: {
+                              type: "STRING",
+                              description: "Business or store name."
+                            },
+                            customerName: {
+                              type: "STRING",
+                              description: "Customer or client name."
+                            }
+                          }
+                        }
+                    },
+                    {
+                        name: "markdown_to_pdf",
+                        description: "Trigger the Markdown to PDF converter tool. Call this when the user asks to convert Markdown (.md) text or a Markdown file into a styled PDF.",
+                        parameters: {
+                          type: "OBJECT",
+                          properties: {
+                            markdown: {
+                              type: "STRING",
+                              description: "Markdown content to convert."
+                            },
+                            title: {
+                              type: "STRING",
+                              description: "Document title."
+                            }
+                          }
+                        }
                     }
                 ]
             }]
