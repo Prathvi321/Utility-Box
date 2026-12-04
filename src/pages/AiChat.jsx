@@ -43,7 +43,8 @@ import {
   Stamp,
   Receipt,
   FileCode,
-  Images
+  Images,
+  Zap
 } from 'lucide-react';
 import { motion, AnimatePresence, Reorder } from 'framer-motion';
 import qrcode from 'qrcode-generator';
