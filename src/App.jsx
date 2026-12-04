@@ -26,6 +26,7 @@ import AiPurger from './pages/AiPurger';
 import AiChat from './pages/AiChat';
 import MarkdownToPdf from './pages/MarkdownToPdf';
 import DocumentToPdf from './pages/DocumentToPdf';
+import ImageToSvg from './pages/ImageToSvg';
 import { services } from './utils/serviceData';
 
 // Placeholder component for unimplemented services
@@ -70,6 +71,7 @@ function App() {
             <Route path="/ai-chat" element={<AiChat />} />
             <Route path="/markdown-to-pdf" element={<MarkdownToPdf />} />
             <Route path="/document-to-pdf" element={<DocumentToPdf />} />
+            <Route path="/image-to-svg" element={<ImageToSvg />} />
 
             {services.filter(s =>
               s.id !== 'text-to-speech' &&
@@ -93,7 +95,8 @@ function App() {
               s.id !== 'csv-json-converter' &&
               s.id !== 'ai-purger' &&
               s.id !== 'markdown-to-pdf' &&
-              s.id !== 'document-to-pdf'
+              s.id !== 'document-to-pdf' &&
+              s.id !== 'image-to-svg'
             ).map(service => (
               <Route
                 key={service.id}

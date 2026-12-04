@@ -9,7 +9,7 @@ All pages are optimized to fit on a single viewport for desktop users, preventin
 Utility-Box provides an ever-growing collection of free, client-side tools:
 
 - 📄 **PDF Tools**: Merge multiple PDFs, convert PDF to images, or combine images into a single PDF.
-- 🖼️ **Image Tools**: Compress images without quality loss, convert between formats (JPG/PNG/WebP), remove backgrounds using AI, pick colors, and add custom watermarks.
+- 🖼️ **Image Tools**: Compress images without quality loss, convert between formats (JPG/PNG/WebP), **vectorize PNG/JPG to flat-color SVG** (100% local via Pyodide WebAssembly), remove backgrounds using AI, pick colors, and add custom watermarks.
 - 🔗 **Generators**: Instantly generate QR codes, create custom WhatsApp chat links with pre-filled messages and country code selectors, and draft professional GST invoices.
 - 📹 **Video Tools**: **FrameSnap** - extract high-quality still frames from any video.
 - 🗣️ **Text-to-Speech**: Convert your text into playable and downloadable audio.
@@ -78,6 +78,17 @@ To run this project locally with working API functions, follow these steps:
    ```bash
    npm run build
    ```
+
+## 🌐 Static Deployment
+
+The app (including the client-side **Image to SVG** Pyodide Web Worker) builds into a static `dist/` directory that can be deployed to any static host:
+
+1. Build the static bundle:
+   ```bash
+   npm run build
+   ```
+2. Deploy the `dist/` folder to **Netlify**, **Vercel**, **Cloudflare Pages**, or **GitHub Pages** with SPA fallback (`/* -> /index.html`, already configured in `netlify.toml`).
+3. Ensure `public/workers/svg-vectorizer.worker.js` is served from `/workers/svg-vectorizer.worker.js` (handled automatically by Vite's `public/` directory).
 
 ## 🤝 Contributing
 

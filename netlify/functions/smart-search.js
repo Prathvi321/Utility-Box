@@ -23,7 +23,8 @@ const servicesMetadata = [
     { id: 'dns-tracker', title: 'DNS Tracker', description: 'Track and verify DNS records globally.', keywords: ['dns', 'domain', 'tracker', 'records', 'whois', 'lookup'] },
     { id: 'ai-purger', title: 'AI Media Purger', description: 'Strip AI footprints, prompt trails, device parameters, and EXIF coordinates from images and videos.', keywords: ['metadata', 'exif', 'strip', 'clean', 'ai', 'privacy', 'gps', 'remove'] },
     { id: 'markdown-to-pdf', title: 'Markdown to PDF', description: 'Convert Markdown files into print-ready PDFs with cover page, table of contents, and syntax-highlighted code.', keywords: ['markdown', 'pdf', 'convert', 'document', 'export', 'print', 'md'] },
-    { id: 'document-to-pdf', title: 'Document to PDF', description: 'Convert Word (.docx), PowerPoint (.pptx), Excel (.xlsx, .csv), and Text files to PDF', keywords: ['document', 'word', 'docx', 'powerpoint', 'pptx', 'excel', 'xlsx', 'xls', 'csv', 'txt', 'convert', 'pdf', 'slides', 'sheets', 'doc2pdf'] }
+    { id: 'document-to-pdf', title: 'Document to PDF', description: 'Convert Word (.docx), PowerPoint (.pptx), Excel (.xlsx, .csv), and Text files to PDF', keywords: ['document', 'word', 'docx', 'powerpoint', 'pptx', 'excel', 'xlsx', 'xls', 'csv', 'txt', 'convert', 'pdf', 'slides', 'sheets', 'doc2pdf'] },
+    { id: 'image-to-svg', title: 'Image to SVG', description: 'Convert PNG or JPG into clean, flat-color vector SVGs locally in your browser', keywords: ['svg', 'vector', 'vectorize', 'trace', 'png', 'jpg', 'convert', 'flat', 'bezier', 'path', 'logo'] }
 ];
 
 export async function handler(event, context) {

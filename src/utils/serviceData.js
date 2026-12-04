@@ -20,7 +20,8 @@ import {
     Table2,
     ShieldCheck,
     FileCode,
-    FileCheck2
+    FileCheck2,
+    Shapes
 } from 'lucide-react';
 
 export const services = [
@@ -202,5 +203,13 @@ export const services = [
         icon: FileCheck2,
         color: 'sage',
         keywords: ['document', 'word', 'docx', 'powerpoint', 'pptx', 'excel', 'xlsx', 'xls', 'csv', 'txt', 'convert', 'pdf', 'slides', 'sheets', 'doc2pdf']
+    },
+    {
+        id: 'image-to-svg',
+        title: 'Image to SVG',
+        description: 'Convert PNG or JPG into clean, flat-color vector SVGs locally in your browser',
+        icon: Shapes,
+        color: 'sage',
+        keywords: ['svg', 'vector', 'vectorize', 'trace', 'png', 'jpg', 'convert', 'flat', 'bezier', 'path', 'logo']
     }
 ];
