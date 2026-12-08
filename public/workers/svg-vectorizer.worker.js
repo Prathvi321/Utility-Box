@@ -51,7 +51,6 @@ def fit(p, t1, t2, tol, out):
         if e.max() < tol:
             out.append(c)
             return
-        # Newton reparameterisation
         d1 = 3 * np.diff(c, axis=0)
         d2 = 2 * np.diff(d1, axis=0)
         u = 1 - t
@@ -98,7 +97,6 @@ def path(mask, S, tol=2.6, corner_angle=35.0, min_area_orig=20.0):
             c0 = cor[0] if cor else 0
             cor = sorted(set(cor + [c0, (c0 + n // 2) % n]))
         cor = sorted(cor)
-        # restore sharp tips softened by the pre-smoothing
         raw = c[:, 0].astype(float)
         for i in cor:
             p[i] = raw[i]
@@ -124,13 +122,10 @@ def rgb_to_hex(rgb):
 
 
 def merge_near_identical_colors(centers_rgb, counts, merge_delta_e):
-    """Merge clusters whose perceptual Lab distance is below merge_delta_e."""
     if len(centers_rgb) <= 1:
         return centers_rgb
 
-    # Convert RGB centers (N, 3) uint8 to CIE Lab float32
     lab = cv2.cvtColor(centers_rgb.reshape(1, -1, 3).astype(np.uint8), cv2.COLOR_RGB2LAB).reshape(-1, 3).astype(np.float32)
-    # OpenCV Lab: L in [0,255] (scaled from 0..100), a,b in [0,255] (centered at 128)
     lab[:, 0] *= (100.0 / 255.0)
     lab[:, 1] -= 128.0
     lab[:, 2] -= 128.0
@@ -140,7 +135,6 @@ def merge_near_identical_colors(centers_rgb, counts, merge_delta_e):
     weights = counts.astype(np.float64).copy()
     rgb_f = centers_rgb.astype(np.float64).copy()
 
-    # Sort by descending count so smaller clusters merge into larger ones
     order = np.argsort(-weights)
     for idx_i in range(n):
         i = int(order[idx_i])
@@ -157,7 +151,6 @@ def merge_near_identical_colors(centers_rgb, counts, merge_delta_e):
                     rgb_f[i] = (rgb_f[i] * weights[i] + rgb_f[j] * weights[j]) / w_tot
                 weights[i] = w_tot
                 active[j] = False
-                # Recompute Lab for merged center i
                 c_u8 = np.clip(np.round(rgb_f[i]), 0, 255).astype(np.uint8).reshape(1, 1, 3)
                 l_new = cv2.cvtColor(c_u8, cv2.COLOR_RGB2LAB).reshape(3).astype(np.float32)
                 lab[i, 0] = l_new[0] * (100.0 / 255.0)
@@ -176,7 +169,6 @@ def vectorize_image(img_bytes, params_json, progress_cb):
     tol = float(params.get('tolerance', 2.6))
     corner_angle = float(params.get('cornerAngle', 35.0))
 
-    # Step 1: Load as RGBA
     progress_cb('step', 1, 8, 'Loading image as RGBA...')
     raw_bytes = bytes(img_bytes.to_py()) if hasattr(img_bytes, 'to_py') else bytes(img_bytes)
     img = Image.open(io.BytesIO(raw_bytes)).convert('RGBA')
@@ -198,16 +190,14 @@ def vectorize_image(img_bytes, params_json, progress_cb):
             'layers': []
         })
 
-    # Choose upscale factor S based on image size to respect browser memory
     orig_pixels = W * H
-    if orig_pixels <= 160000:      # <= ~400x400
+    if orig_pixels <= 160000:
         S = 4
-    elif orig_pixels <= 640000:    # <= ~800x800
+    elif orig_pixels <= 640000:
         S = 3
     else:
         S = 2
 
-    # Step 2: Find main colors with KMeans on a pixel sample
     progress_cb('step', 2, 8, f'Extracting {num_colors} main colors with KMeans...')
     opaque_pixels = rgb[opaque_mask]
     sample_size = min(25000, opaque_count)
@@ -219,7 +209,6 @@ def vectorize_image(img_bytes, params_json, progress_cb):
         sample_rgb = opaque_pixels
     del opaque_pixels
 
-    # Cluster in CIE Lab for better perceptual & gradient separation
     sample_lab = cv2.cvtColor(sample_rgb.reshape(1, -1, 3), cv2.COLOR_RGB2LAB).reshape(-1, 3).astype(np.float32)
     sample_lab[:, 0] *= (100.0 / 255.0)
     sample_lab[:, 1] -= 128.0
@@ -230,7 +219,6 @@ def vectorize_image(img_bytes, params_json, progress_cb):
     kmeans = MiniBatchKMeans(n_clusters=k, random_state=42, batch_size=2048, n_init=4)
     labels_sample = kmeans.fit_predict(sample_lab)
 
-    # Compute true mean RGB per cluster for crisp color accuracy
     centers_rgb = np.zeros((k, 3), dtype=np.uint8)
     counts = np.zeros(k, dtype=np.int64)
     for c_idx in range(k):
@@ -241,14 +229,12 @@ def vectorize_image(img_bytes, params_json, progress_cb):
             centers_rgb[c_idx] = np.round(sample_rgb[m].mean(axis=0)).astype(np.uint8)
     del sample_rgb, sample_lab, labels_sample, kmeans
 
-    # Merge near-identical colors (gentle threshold when k is high to preserve gradients)
     merge_thresh = 10.0 if k <= 12 else 6.0
     palette_rgb = merge_near_identical_colors(centers_rgb, counts, merge_thresh)
     K_final = len(palette_rgb)
     del centers_rgb, counts
     gc.collect()
 
-    # Step 3: Upscale Sx (bicubic) + Gaussian blur sigma 2.0
     progress_cb('step', 3, 8, f'Upscaling {S}x (bicubic) and smoothing...')
     W_up, H_up = W * S, H * S
     scale_ratio = S / 4.0
@@ -263,7 +249,6 @@ def vectorize_image(img_bytes, params_json, progress_cb):
     fg_mask = alpha_up >= 128
     del alpha_up
 
-    # Step 4: Assign each pixel to nearest palette color (one color at a time -> low memory)
     progress_cb('step', 4, 8, 'Assigning pixels to palette colors...')
     rgb_f = rgb_up.astype(np.float32)
     del rgb_up
@@ -283,7 +268,6 @@ def vectorize_image(img_bytes, params_json, progress_cb):
     del best_dist, rgb_f
     gc.collect()
 
-    # Step 5: Smooth boundaries (blur each color mask, pick strongest)
     progress_cb('step', 5, 8, 'Smoothing color boundaries...')
     sigma_b = max(0.5, smoothness * scale_ratio)
     fg_smooth = cv2.GaussianBlur(fg_mask.astype(np.float32), (0, 0), sigmaX=sigma_b) >= 0.5
@@ -304,7 +288,6 @@ def vectorize_image(img_bytes, params_json, progress_cb):
     del best_score, best_label, fg_smooth
     gc.collect()
 
-    # Step 6: Merge regions smaller than speck_size original pixels into neighbors
     progress_cb('step', 6, 8, 'Merging small specks into neighbors...')
     min_area_up = int(round(speck_size * S * S))
     if min_area_up > 0:
@@ -341,7 +324,6 @@ def vectorize_image(img_bytes, params_json, progress_cb):
             del cc_map, stats
     gc.collect()
 
-    # Step 7: Order layers largest to smallest & dilate underneath later layers
     progress_cb('step', 7, 8, 'Ordering layers and closing hairline gaps...')
     color_areas = []
     for i in range(K_final):
@@ -350,7 +332,6 @@ def vectorize_image(img_bytes, params_json, progress_cb):
             color_areas.append((i, area))
     color_areas.sort(key=lambda item: -item[1])
 
-    # Map each pixel to its layer rank (0 = largest, len-1 = smallest, 255 = bg)
     rank_map = np.full((H_up, W_up), 255, dtype=np.uint8)
     for rank_idx, (c_idx, _) in enumerate(color_areas):
         rank_map[smooth_label == c_idx] = rank_idx
@@ -361,7 +342,6 @@ def vectorize_image(img_bytes, params_json, progress_cb):
         k_dil += 1
     ellipse_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k_dil, k_dil))
 
-    # Step 8: Trace each layer with fit.py
     progress_cb('step', 8, 8, 'Tracing Bezier curves for each color layer...')
     total_fg = sum(a for _, a in color_areas) or 1
     layers = []

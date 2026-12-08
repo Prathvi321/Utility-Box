@@ -88,7 +88,6 @@ The app (including the client-side **Image to SVG** Pyodide Web Worker) builds i
    npm run build
    ```
 2. Deploy the `dist/` folder to **Netlify**, **Vercel**, **Cloudflare Pages**, or **GitHub Pages** with SPA fallback (`/* -> /index.html`, already configured in `netlify.toml`).
-3. Ensure `public/workers/svg-vectorizer.worker.js` is served from `/workers/svg-vectorizer.worker.js` (handled automatically by Vite's `public/` directory).
 
 ## 🤝 Contributing
 

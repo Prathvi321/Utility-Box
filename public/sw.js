@@ -42,8 +42,10 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Bypass external APIs, Netlify functions, and Pyodide CDN
+  // Bypass localhost dev server, external APIs, Netlify functions, and Pyodide CDN
   if (
+    url.hostname === 'localhost' ||
+    url.hostname === '127.0.0.1' ||
     url.pathname.startsWith('/.netlify/functions/') ||
     url.hostname === 'cdn.jsdelivr.net' ||
     url.href.includes('dns.google') ||

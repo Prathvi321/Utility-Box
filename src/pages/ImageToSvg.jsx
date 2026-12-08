@@ -59,8 +59,6 @@ export default function ImageToSvg() {
     const svgPaneRef = useRef(null);
 
     const cornerAngle = useMemo(() => {
-        // Higher sharpness (100) => smaller angle threshold (15 deg) => more corners preserved
-        // Lower sharpness (0) => larger angle threshold (65 deg) => smoother curves
         return Math.round(65 - (cornerSharpness / 100) * 50);
     }, [cornerSharpness]);
 

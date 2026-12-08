@@ -400,6 +400,226 @@ export async function handler(event, context) {
                             }
                           }
                         }
+                    },
+                    {
+                        name: "openrouter_free_models",
+                        description: "Trigger the AI Model Explorer tool. Call this when the user asks to find, list, browse, or check models available on OpenRouter, Google Gemini, Groq, Hugging Face, OpenAI, Mistral, or any AI API key.",
+                        parameters: {
+                          type: "OBJECT",
+                          properties: {
+                            provider: {
+                              type: "STRING",
+                              description: "Optional provider: 'openrouter', 'gemini', 'groq', 'huggingface', 'openai', 'mistral', or 'together'."
+                            },
+                            query: {
+                              type: "STRING",
+                              description: "Optional search filter (e.g. 'deepseek', 'llama', 'gemini-2.5', 'vision')."
+                            }
+                          }
+                        }
+                    },
+                    {
+                        name: "github_explore",
+                        description: "Trigger GitHub Explorer tool. Call this when the user asks to inspect a GitHub user profile, repository stats, release history, or public gists.",
+                        parameters: {
+                          type: "OBJECT",
+                          properties: {
+                            target: {
+                              type: "STRING",
+                              description: "GitHub username (e.g. 'torvalds') or 'owner/repo' (e.g. 'facebook/react')."
+                            }
+                          }
+                        }
+                    },
+                    {
+                        name: "ip_lookup",
+                        description: "Trigger IP & Network Lookup tool. Call this when the user asks 'what is my IP', wants to check their public IP, or inspect geolocation/ISP/ASN for an IP address.",
+                        parameters: {
+                          type: "OBJECT",
+                          properties: {
+                            ip: {
+                              type: "STRING",
+                              description: "Optional IPv4 or IPv6 address. Leave empty to check the user's own IP."
+                            }
+                          }
+                        }
+                    },
+                    {
+                        name: "weather_forecast",
+                        description: "Trigger Open-Meteo Weather & Geocoding tool. Call this when the user asks for current weather, temperature, or forecast for a city or 6-digit Indian PIN code.",
+                        parameters: {
+                          type: "OBJECT",
+                          properties: {
+                            city: {
+                              type: "STRING",
+                              description: "City name (e.g. 'London', 'New Delhi') or 6-digit Indian PIN code (e.g. '110001')."
+                            }
+                          },
+                          required: ["city"]
+                        }
+                    },
+                    {
+                        name: "cdn_package_lookup",
+                        description: "Trigger CDN & Package Lookup tool (jsDelivr / cdnjs). Call this when the user asks for npm package versions, CDN script URLs, or cdnjs library links.",
+                        parameters: {
+                          type: "OBJECT",
+                          properties: {
+                            query: {
+                              type: "STRING",
+                              description: "Package or library name (e.g. 'react', 'axios', 'lodash')."
+                            }
+                          }
+                        }
+                    },
+                    {
+                        name: "generate_badge",
+                        description: "Trigger Shields.io Badge Maker tool. Call this when the user asks to create or generate a status badge or README badge.",
+                        parameters: {
+                          type: "OBJECT",
+                          properties: {
+                            label: { type: "STRING", description: "Left-side badge label (e.g. 'build')." },
+                            message: { type: "STRING", description: "Right-side badge message (e.g. 'passing')." },
+                            color: { type: "STRING", description: "Hex color without # (e.g. '2F5D45' or 'brightgreen')." }
+                          }
+                        }
+                    },
+                    {
+                        name: "quickchart_generate",
+                        description: "Trigger QuickChart & QRServer tool. Call this when the user asks to generate a Chart.js chart image (bar, line, pie, doughnut) or a QRServer URL QR code.",
+                        parameters: {
+                          type: "OBJECT",
+                          properties: {
+                            chartType: { type: "STRING", description: "'bar', 'line', 'pie', 'doughnut', or 'radar'." },
+                            title: { type: "STRING", description: "Chart title." },
+                            labels: { type: "STRING", description: "Comma-separated labels." },
+                            values: { type: "STRING", description: "Comma-separated numeric values." }
+                          }
+                        }
+                    },
+                    {
+                        name: "ssl_lookup",
+                        description: "Trigger SSL & Subdomain Lookup (crt.sh). Call this when the user asks to check SSL certificates or discover subdomains for a domain.",
+                        parameters: {
+                          type: "OBJECT",
+                          properties: { domain: { type: "STRING", description: "Domain name (e.g. 'example.com')." } },
+                          required: ["domain"]
+                        }
+                    },
+                    {
+                        name: "http_test",
+                        description: "Trigger HTTP Request Tester (HTTPBin / Postman Echo). Call this when the user wants to test HTTP headers, REST payloads, or inspect an API endpoint.",
+                        parameters: {
+                          type: "OBJECT",
+                          properties: { url: { type: "STRING", description: "Target URL (default https://httpbin.org/get)." } }
+                        }
+                    },
+                    {
+                        name: "package_inspect",
+                        description: "Trigger Package Inspector (npms.io / PyPI). Call this when the user asks for npm package quality scores, dependencies, or PyPI package metadata.",
+                        parameters: {
+                          type: "OBJECT",
+                          properties: {
+                            registry: { type: "STRING", description: "'npm' or 'pypi'." },
+                            pkg: { type: "STRING", description: "Package name." }
+                          }
+                        }
+                    },
+                    {
+                        name: "currency_crypto_rates",
+                        description: "Trigger Currency & Crypto Rates tool (Frankfurter & CoinGecko). Call this when the user asks for live currency exchange rates or crypto prices.",
+                        parameters: {
+                          type: "OBJECT",
+                          properties: {
+                            from: { type: "STRING", description: "Base currency code (e.g. 'USD')." },
+                            to: { type: "STRING", description: "Target currency code (e.g. 'INR')." },
+                            amount: { type: "NUMBER", description: "Amount to convert." }
+                          }
+                        }
+                    },
+                    {
+                        name: "generate_avatar",
+                        description: "Trigger DiceBear Avatar Studio. Call this when the user asks to generate a deterministic SVG avatar from a seed or name.",
+                        parameters: {
+                          type: "OBJECT",
+                          properties: {
+                            seed: { type: "STRING", description: "Seed string." },
+                            style: { type: "STRING", description: "Avatar style (e.g. 'notionists', 'bottts', 'avataaars')." }
+                          }
+                        }
+                    },
+                    {
+                        name: "render_diagram",
+                        description: "Trigger Kroki Diagram Renderer. Call this when the user asks to render Mermaid, PlantUML, Graphviz, or D2 diagrams into SVG.",
+                        parameters: {
+                          type: "OBJECT",
+                          properties: {
+                            diagramType: { type: "STRING", description: "'mermaid', 'graphviz', 'plantuml', or 'd2'." },
+                            source: { type: "STRING", description: "Diagram source text." }
+                          }
+                        }
+                    },
+                    {
+                        name: "sqlite_query",
+                        description: "Trigger SQLite Browser Studio (sql.js WASM). Call this when the user wants to run SQL queries locally, inspect .db files, or query CSVs with SQLite.",
+                        parameters: { type: "OBJECT" }
+                    },
+                    {
+                        name: "ocr_extract_text",
+                        description: "Trigger OCR Text Extractor (Tesseract.js). Call this when the user wants to extract or read text from an uploaded image or screenshot.",
+                        parameters: { type: "OBJECT" }
+                    },
+                    {
+                        name: "scan_barcode_qr",
+                        description: "Trigger Barcode & QR Scanner. Call this when the user wants to decode or scan a QR code or barcode from an image or webcam.",
+                        parameters: { type: "OBJECT" }
+                    },
+                    {
+                        name: "parse_cron",
+                        description: "Trigger Cron Expression Parser. Call this when the user wants to translate a cron expression into plain English or preview next run times.",
+                        parameters: {
+                          type: "OBJECT",
+                          properties: { expr: { type: "STRING", description: "Cron expression (e.g. '*/15 * * * *')." } }
+                        }
+                    },
+                    {
+                        name: "generate_fake_data",
+                        description: "Trigger Fake Data Generator (@faker-js/faker). Call this when the user wants to generate mock JSON, CSV, or SQL datasets.",
+                        parameters: {
+                          type: "OBJECT",
+                          properties: {
+                            format: { type: "STRING", description: "'json', 'csv', or 'sql'." },
+                            count: { type: "NUMBER", description: "Number of rows." }
+                          }
+                        }
+                    },
+                    {
+                        name: "check_color_contrast",
+                        description: "Trigger Color & WCAG Contrast tool. Call this when the user wants to convert HEX/RGB/HSL/OKLCH or check WCAG AA/AAA contrast ratios.",
+                        parameters: {
+                          type: "OBJECT",
+                          properties: {
+                            fg: { type: "STRING", description: "Foreground color." },
+                            bg: { type: "STRING", description: "Background color." }
+                          }
+                        }
+                    },
+                    {
+                        name: "read_exif_metadata",
+                        description: "Trigger EXIF & Metadata Reader. Call this when the user wants to inspect camera EXIF metadata or GPS coordinates from a photo.",
+                        parameters: { type: "OBJECT" }
+                    },
+                    {
+                        name: "pincode_lookup",
+                        description: "Trigger Postal PIN Code Lookup tool. Call this when the user wants to look up an Indian 6-digit PIN code or Post Office branch name.",
+                        parameters: {
+                          type: "OBJECT",
+                          properties: {
+                            query: {
+                              type: "STRING",
+                              description: "6-digit PIN code (e.g. '110001') or Post Office branch name."
+                            }
+                          }
+                        }
                     }
                 ]
             }]

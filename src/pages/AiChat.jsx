@@ -44,13 +44,36 @@ import {
   Receipt,
   FileCode,
   Images,
-  Zap
+  Zap,
+  Cpu,
+  GitBranch,
+  Network,
+  CloudSun,
+  Package,
+  Award,
+  BarChart3,
+  Shield,
+  Terminal,
+  Boxes,
+  Coins,
+  UserCircle2,
+  Workflow,
+  ScanText,
+  ScanBarcode,
+  Clock,
+  TableProperties,
+  Contrast,
+  Camera,
+  MapPin
 } from 'lucide-react';
 import { motion, AnimatePresence, Reorder } from 'framer-motion';
 import qrcode from 'qrcode-generator';
 import imageCompression from 'browser-image-compression';
 import { PDFDocument } from 'pdf-lib';
 import DropZone from '../components/DropZone';
+import cronstrue from 'cronstrue';
+import { faker } from '@faker-js/faker';
+import { parse as parseColor, formatHex, formatRgb, formatHsl, wcagContrast } from 'culori';
 
 // --- Audio Base64 Helpers ---
 const base64ToArrayBuffer = (base64) => {
@@ -1930,19 +1953,19 @@ const GeneratePdfFromTextWidget = ({ args }) => {
 const WELCOME_MESSAGE = {
   id: 'welcome',
   role: 'model',
-  content: 'Hello! I am Utility box AI. Ask me anything or pick a tool below — I can run all 23 platform utilities inline (PDFs, Image to SVG, Document to PDF, Compression, QR codes, Invoices, TTS, and more).',
+  content: 'Hello! I am Utility box AI. Ask me anything or pick a tool below — I can run all 30 platform utilities inline (VTracer Image to SVG, PDFs, Document to PDF, AI Model Explorer, GitHub, IP Lookup, Weather, CDN Lookup, Badges, QuickChart, and more).',
   type: 'text'
 };
 
 const QUICK_PROMPTS = [
   'Convert PNG to SVG',
-  'Merge PDF files',
-  'Compress an image',
-  'Convert Word or Excel to PDF',
-  'Generate a QR code',
-  'Create a GST invoice',
-  'Remove image background',
-  'Convert text to speech'
+  'What is my IP address?',
+  'Weather in New Delhi',
+  'Inspect facebook/react on GitHub',
+  'Create a build passing badge',
+  'Plot a bar chart with QuickChart',
+  'Lookup react on jsDelivr CDN',
+  'Browse OpenRouter free models'
 ];
 
 // --- Main AI Chat Component ---
@@ -2265,6 +2288,48 @@ const AiChat = () => {
         return <InvoiceWidget args={args} />;
       case 'markdown_to_pdf':
         return <MarkdownToPdfWidget args={args} />;
+      case 'openrouter_free_models':
+        return <OpenRouterModelsWidget args={args} />;
+      case 'github_explore':
+        return <GitHubWidget args={args} />;
+      case 'ip_lookup':
+        return <IpLookupWidget args={args} />;
+      case 'weather_forecast':
+        return <WeatherWidget args={args} />;
+      case 'cdn_package_lookup':
+        return <CdnLookupWidget args={args} />;
+      case 'generate_badge':
+        return <BadgeWidget args={args} />;
+      case 'quickchart_generate':
+        return <QuickChartWidget args={args} />;
+      case 'ssl_lookup':
+        return <SslLookupWidget args={args} />;
+      case 'http_test':
+        return <HttpTesterWidget args={args} />;
+      case 'package_inspect':
+        return <PackageInspectWidget args={args} />;
+      case 'currency_crypto_rates':
+        return <CurrencyCryptoWidget args={args} />;
+      case 'generate_avatar':
+        return <AvatarWidget args={args} />;
+      case 'render_diagram':
+        return <DiagramWidget args={args} />;
+      case 'sqlite_query':
+        return <ToolLinkWidget title="SQLite Browser Studio" icon={Database} to="/sqlite-studio" desc="Run SQLite in WebAssembly to query CSVs and inspect .db files locally." />;
+      case 'ocr_extract_text':
+        return <ToolLinkWidget title="OCR Text Extractor" icon={ScanText} to="/ocr-extractor" desc="Extract text from images and screenshots locally with Tesseract.js." />;
+      case 'scan_barcode_qr':
+        return <ToolLinkWidget title="Barcode & QR Scanner" icon={ScanBarcode} to="/barcode-scanner" desc="Decode QR codes and barcodes from images or your webcam locally." />;
+      case 'parse_cron':
+        return <CronWidget args={args} />;
+      case 'generate_fake_data':
+        return <FakeDataWidget args={args} />;
+      case 'check_color_contrast':
+        return <ColorContrastWidget args={args} />;
+      case 'read_exif_metadata':
+        return <ToolLinkWidget title="EXIF & Metadata Reader" icon={Camera} to="/exif-reader" desc="Inspect camera EXIF metadata and GPS tags from photos privately." />;
+      case 'pincode_lookup':
+        return <PincodeWidget args={args} />;
 
       default:
         return null;
@@ -3230,5 +3295,843 @@ const MarkdownToPdfWidget = ({ args }) => (
     </Link>
   </div>
 );
+
+// --- Multi-Provider AI Model Explorer Widget ---
+const OpenRouterModelsWidget = ({ args }) => {
+  const [provider, setProvider] = useState(args?.provider || 'openrouter');
+  const [models, setModels] = useState([]);
+  const [query, setQuery] = useState(args?.query || '');
+  const [apiKey, setApiKey] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [copiedId, setCopiedId] = useState('');
+
+  const handleKeyInput = (val) => {
+    setApiKey(val);
+    const k = val.trim();
+    if (k.startsWith('sk-or-')) setProvider('openrouter');
+    else if (k.startsWith('AIza')) setProvider('gemini');
+    else if (k.startsWith('gsk_')) setProvider('groq');
+    else if (k.startsWith('hf_')) setProvider('huggingface');
+    else if (k.startsWith('sk-')) setProvider('openai');
+  };
+
+  const fetchModels = async (provOverride, useKey = true) => {
+    const prov = provOverride || provider;
+    const key = apiKey.trim();
+    setLoading(true);
+    setError('');
+    try {
+      let list = [];
+      if (prov === 'openrouter') {
+        const endpoint = useKey && key ? 'https://openrouter.ai/api/v1/models/user' : 'https://openrouter.ai/api/v1/models';
+        const res = await fetch(endpoint, { headers: useKey && key ? { Authorization: `Bearer ${key}` } : {} });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        list = (json?.data || [])
+          .filter(m => m?.id?.endsWith(':free') || (parseFloat(m?.pricing?.prompt) === 0 && parseFloat(m?.pricing?.completion) === 0))
+          .map(m => ({ id: m.id, name: m.name || m.id }));
+      } else if (prov === 'gemini') {
+        if (!key) throw new Error('Enter your Gemini API key (AIza...)');
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}&pageSize=100`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        list = (json?.models || []).map(m => ({ id: (m.name || '').replace(/^models\//, ''), name: m.displayName || m.name }));
+      } else if (prov === 'groq') {
+        if (!key) throw new Error('Enter your Groq API key (gsk_...)');
+        const res = await fetch('https://api.groq.com/openai/v1/models', { headers: { Authorization: `Bearer ${key}` } });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        list = (json?.data || []).map(m => ({ id: m.id, name: m.id }));
+      } else if (prov === 'huggingface') {
+        const res = await fetch('https://router.huggingface.co/v1/models', {
+          headers: useKey && key ? { Authorization: `Bearer ${key}` } : {}
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        list = (json?.data || []).map(m => ({ id: m.id, name: m.id }));
+      } else {
+        if (!key) throw new Error(`Enter your ${prov} API key`);
+        const baseMap = {
+          openai: 'https://api.openai.com/v1',
+          mistral: 'https://api.mistral.ai/v1',
+          together: 'https://api.together.xyz/v1'
+        };
+        const res = await fetch(`${baseMap[prov] || baseMap.openai}/models`, { headers: { Authorization: `Bearer ${key}` } });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        list = (json?.data || []).map(m => ({ id: m.id, name: m.name || m.id }));
+      }
+      setModels(list);
+    } catch (err) {
+      setError(err?.message || 'Failed to load models.');
+      setModels([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (provider === 'openrouter' || provider === 'huggingface') {
+      fetchModels(provider, false);
+    }
+  }, []);
+
+  const filtered = models.filter(m => {
+    if (!query.trim()) return true;
+    const q = query.toLowerCase();
+    return `${m.name || ''} ${m.id || ''}`.toLowerCase().includes(q);
+  }).slice(0, 15);
+
+  const copyId = (id) => {
+    navigator.clipboard?.writeText(id).catch(() => {});
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(''), 1200);
+  };
+
+  return (
+    <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm mt-3 w-full max-w-md">
+      <div className="flex items-center justify-between mb-3 text-sage-800 font-extrabold text-sm border-b border-stone-100 pb-2">
+        <div className="flex items-center gap-2">
+          <Cpu className="w-4 h-4 text-sage-600" />
+          <span>AI Model Explorer</span>
+        </div>
+        <Link to="/openrouter-models" className="text-xs text-sage-600 hover:text-sage-800 underline font-bold">
+          Open Full Explorer →
+        </Link>
+      </div>
+
+      <div className="space-y-2.5">
+        <div className="flex gap-1.5">
+          <select
+            value={provider}
+            onChange={(e) => setProvider(e.target.value)}
+            className="px-2 py-1.5 text-xs font-bold bg-stone-50 border border-stone-200 rounded-xl text-stone-700"
+          >
+            <option value="openrouter">OpenRouter</option>
+            <option value="gemini">Gemini</option>
+            <option value="groq">Groq</option>
+            <option value="huggingface">Hugging Face</option>
+            <option value="openai">OpenAI</option>
+            <option value="mistral">Mistral</option>
+            <option value="together">Together</option>
+          </select>
+          <input
+            type="password"
+            value={apiKey}
+            onChange={(e) => handleKeyInput(e.target.value)}
+            placeholder="Paste API key..."
+            className="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-mono bg-stone-50 border border-stone-200 rounded-xl"
+          />
+          <button
+            type="button"
+            onClick={() => fetchModels(provider, Boolean(apiKey.trim()))}
+            disabled={loading}
+            className="px-3 py-1.5 bg-sage-900 hover:bg-sage-800 text-white rounded-xl text-xs font-bold shrink-0 disabled:opacity-50"
+          >
+            {loading ? '...' : 'Load'}
+          </button>
+        </div>
+
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Filter models (e.g. deepseek, llama, gemini)..."
+          className="w-full px-3 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-xl"
+        />
+
+        {error && <p className="text-xs text-red-600 font-semibold">{error}</p>}
+
+        {loading ? (
+          <div className="flex items-center justify-center py-4 text-xs text-stone-500 gap-2">
+            <Loader2 className="w-4 h-4 animate-spin text-sage-600" />
+            <span>Fetching models...</span>
+          </div>
+        ) : (
+          <div className="max-h-52 overflow-y-auto services-scrollbar space-y-1.5">
+            {filtered.map(m => (
+              <div key={m.id} className="flex items-center justify-between gap-2 p-2 bg-stone-50 border border-stone-200 rounded-xl text-xs">
+                <div className="min-w-0">
+                  <div className="font-bold text-stone-800 truncate">{m.name || m.id}</div>
+                  <code className="text-[10px] text-stone-500 truncate block">{m.id}</code>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => copyId(m.id)}
+                  className="px-2 py-1 bg-white border border-stone-200 rounded-lg text-[10px] font-bold text-stone-700 hover:bg-stone-100 shrink-0"
+                >
+                  {copiedId === m.id ? 'Copied' : 'Copy'}
+                </button>
+              </div>
+            ))}
+            {filtered.length === 0 && !error && (
+              <p className="text-xs text-stone-400 text-center py-3">
+                {models.length === 0 ? 'Paste an API key and click Load.' : 'No matching models.'}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// --- GitHub Explorer Widget ---
+const GitHubWidget = ({ args }) => {
+  const [target, setTarget] = useState(args?.target || 'facebook/react');
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [err, setErr] = useState('');
+
+  const runFetch = async (q = target) => {
+    if (!q.trim()) return;
+    setLoading(true);
+    setErr('');
+    try {
+      const isRepo = q.includes('/');
+      const res = await fetch(`https://api.github.com/${isRepo ? 'repos' : 'users'}/${q.trim()}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      setData({ isRepo, json: await res.json() });
+    } catch (e) {
+      setErr(e?.message || 'GitHub fetch failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { runFetch(target); }, []);
+
+  return (
+    <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm mt-3 w-full max-w-md">
+      <div className="flex items-center justify-between mb-3 text-sage-800 font-extrabold text-sm border-b border-stone-100 pb-2">
+        <div className="flex items-center gap-2"><GitBranch className="w-4 h-4 text-sage-600" /><span>GitHub Explorer</span></div>
+        <Link to="/github-explorer" className="text-xs text-sage-600 hover:text-sage-800 underline font-bold">Open Full Studio →</Link>
+      </div>
+      <div className="flex gap-1.5 mb-3">
+        <input type="text" value={target} onChange={(e) => setTarget(e.target.value)} placeholder="user or owner/repo" className="flex-1 px-2.5 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-xl" />
+        <button type="button" onClick={() => runFetch(target)} className="px-3 py-1.5 bg-sage-900 text-white rounded-xl text-xs font-bold">Fetch</button>
+      </div>
+      {loading && <div className="text-xs text-stone-500 flex items-center gap-2"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Loading...</div>}
+      {err && <p className="text-xs text-red-600 font-semibold">{err}</p>}
+      {data && !loading && (
+        <div className="p-3 bg-stone-50 border border-stone-200 rounded-xl text-xs space-y-1">
+          <div className="font-bold text-stone-900">{data.isRepo ? data.json.full_name : (data.json.name || data.json.login)}</div>
+          <p className="text-stone-500 line-clamp-2">{data.json.description || data.json.bio || 'No description'}</p>
+          <div className="font-mono text-[11px] text-sage-700 font-bold pt-1">
+            {data.isRepo
+              ? `★ ${data.json.stargazers_count} • Forks ${data.json.forks_count} • Issues ${data.json.open_issues_count}`
+              : `Repos: ${data.json.public_repos} • Followers: ${data.json.followers}`}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// --- IP & Network Lookup Widget ---
+const IpLookupWidget = ({ args }) => {
+  const [ip, setIp] = useState(args?.ip || '');
+  const [info, setInfo] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  const runLookup = async (target = ip) => {
+    setLoading(true);
+    try {
+      let queryIp = target.trim();
+      if (!queryIp) {
+        const r = await fetch('https://api.ipify.org?format=json');
+        if (r.ok) queryIp = (await r.json()).ip || '';
+      }
+      const g = await fetch(`https://ipwho.is/${encodeURIComponent(queryIp)}`);
+      if (g.ok) setInfo(await g.json());
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { runLookup(ip); }, []);
+
+  return (
+    <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm mt-3 w-full max-w-md">
+      <div className="flex items-center justify-between mb-3 text-sage-800 font-extrabold text-sm border-b border-stone-100 pb-2">
+        <div className="flex items-center gap-2"><Network className="w-4 h-4 text-sage-600" /><span>IP &amp; Network Lookup</span></div>
+        <Link to="/ip-lookup" className="text-xs text-sage-600 hover:text-sage-800 underline font-bold">Open Full Tool →</Link>
+      </div>
+      <div className="flex gap-1.5 mb-3">
+        <input type="text" value={ip} onChange={(e) => setIp(e.target.value)} placeholder="IP (blank = yours)" className="flex-1 px-2.5 py-1.5 text-xs font-mono bg-stone-50 border border-stone-200 rounded-xl" />
+        <button type="button" onClick={() => runLookup(ip)} className="px-3 py-1.5 bg-sage-900 text-white rounded-xl text-xs font-bold">Check</button>
+      </div>
+      {loading && <div className="text-xs text-stone-500 flex items-center gap-2"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Resolving...</div>}
+      {info && !loading && (
+        <div className="p-3 bg-stone-50 border border-stone-200 rounded-xl text-xs space-y-1">
+          <div className="font-mono font-black text-base text-sage-900">{info.ip}</div>
+          <div className="text-stone-600">{[info.city, info.region, info.country].filter(Boolean).join(', ')}</div>
+          <div className="text-stone-500">{info.connection?.isp || info.connection?.org || ''}</div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// --- Weather Widget (Open-Meteo) ---
+const WeatherWidget = ({ args }) => {
+  const [city, setCity] = useState(args?.city || 'New Delhi');
+  const [wx, setWx] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  const runWeather = async (q = city) => {
+    if (!q.trim()) return;
+    setLoading(true);
+    try {
+      let searchCity = q.trim();
+      if (/^\d{6}$/.test(searchCity)) {
+        const pr = await fetch(`https://api.postalpincode.in/pincode/${encodeURIComponent(searchCity)}`);
+        if (pr.ok) {
+          const pj = await pr.json();
+          const po = pj?.[0]?.PostOffice?.[0];
+          if (po?.District) searchCity = po.District;
+        }
+      }
+      const g = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(searchCity)}&count=1`);
+      const gj = await g.json();
+      const loc = gj?.results?.[0];
+      if (!loc) return;
+      const w = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}&current=temperature_2m,wind_speed_10m,relative_humidity_2m&timezone=auto`);
+      const wj = await w.json();
+      setWx({ loc, current: wj.current });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { runWeather(city); }, []);
+
+  return (
+    <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm mt-3 w-full max-w-md">
+      <div className="flex items-center justify-between mb-3 text-sage-800 font-extrabold text-sm border-b border-stone-100 pb-2">
+        <div className="flex items-center gap-2"><CloudSun className="w-4 h-4 text-sage-600" /><span>Open-Meteo Weather</span></div>
+        <Link to="/weather-forecast" className="text-xs text-sage-600 hover:text-sage-800 underline font-bold">7-Day Forecast →</Link>
+      </div>
+      <div className="flex gap-1.5 mb-3">
+        <input type="text" value={city} onChange={(e) => setCity(e.target.value)} placeholder="City name..." className="flex-1 px-2.5 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-xl" />
+        <button type="button" onClick={() => runWeather(city)} className="px-3 py-1.5 bg-sage-900 text-white rounded-xl text-xs font-bold">Go</button>
+      </div>
+      {loading && <div className="text-xs text-stone-500 flex items-center gap-2"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Fetching weather...</div>}
+      {wx && !loading && (
+        <div className="p-3 bg-stone-50 border border-stone-200 rounded-xl flex items-center justify-between">
+          <div>
+            <div className="font-bold text-stone-900 text-sm">{wx.loc.name}, {wx.loc.country}</div>
+            <div className="text-[11px] text-stone-500">Humidity {wx.current.relative_humidity_2m}% • Wind {wx.current.wind_speed_10m} km/h</div>
+          </div>
+          <div className="text-2xl font-black font-mono text-sage-800">{wx.current.temperature_2m}°C</div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// --- CDN & Package Lookup Widget ---
+const CdnLookupWidget = ({ args }) => {
+  const [pkg, setPkg] = useState(args?.query || 'react');
+  const [latest, setLatest] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const lookup = async (name = pkg) => {
+    if (!name.trim()) return;
+    setLoading(true);
+    try {
+      const res = await fetch(`https://data.jsdelivr.com/v1/packages/npm/${encodeURIComponent(name.trim())}`);
+      if (res.ok) {
+        const d = await res.json();
+        setLatest(d?.tags?.latest || d?.versions?.[0] || '');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { lookup(pkg); }, []);
+
+  const cdnUrl = latest ? `https://cdn.jsdelivr.net/npm/${pkg}@${latest}` : '';
+
+  return (
+    <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm mt-3 w-full max-w-md">
+      <div className="flex items-center justify-between mb-3 text-sage-800 font-extrabold text-sm border-b border-stone-100 pb-2">
+        <div className="flex items-center gap-2"><Package className="w-4 h-4 text-sage-600" /><span>CDN &amp; Package Lookup</span></div>
+        <Link to="/cdn-lookup" className="text-xs text-sage-600 hover:text-sage-800 underline font-bold">Open Full Tool →</Link>
+      </div>
+      <div className="flex gap-1.5 mb-3">
+        <input type="text" value={pkg} onChange={(e) => setPkg(e.target.value)} placeholder="npm package name..." className="flex-1 px-2.5 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-xl" />
+        <button type="button" onClick={() => lookup(pkg)} className="px-3 py-1.5 bg-sage-900 text-white rounded-xl text-xs font-bold">Lookup</button>
+      </div>
+      {loading && <div className="text-xs text-stone-500">Querying jsDelivr...</div>}
+      {cdnUrl && !loading && (
+        <div className="p-2.5 bg-stone-50 border border-stone-200 rounded-xl flex items-center justify-between gap-2 text-xs">
+          <code className="truncate font-mono text-stone-700">{cdnUrl}</code>
+          <button type="button" onClick={() => { navigator.clipboard?.writeText(cdnUrl); setCopied(true); setTimeout(() => setCopied(false), 1200); }} className="px-2 py-1 bg-white border border-stone-200 rounded-lg font-bold shrink-0">
+            {copied ? 'Copied' : 'Copy'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// --- Shields.io Badge Widget ---
+const BadgeWidget = ({ args }) => {
+  const [label, setLabel] = useState(args?.label || 'build');
+  const [message, setMessage] = useState(args?.message || 'passing');
+  const [color, setColor] = useState((args?.color || '2F5D45').replace('#', ''));
+  const params = new URLSearchParams({
+    label: label.trim(),
+    message: message.trim() || 'badge',
+    color: color.replace('#', '').trim() || '2F5D45',
+    style: 'for-the-badge',
+  });
+  const url = `https://img.shields.io/static/v1?${params.toString()}`;
+
+  return (
+    <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm mt-3 w-full max-w-md">
+      <div className="flex items-center justify-between mb-3 text-sage-800 font-extrabold text-sm border-b border-stone-100 pb-2">
+        <div className="flex items-center gap-2"><Award className="w-4 h-4 text-sage-600" /><span>Shields Badge Maker</span></div>
+        <Link to="/badge-generator" className="text-xs text-sage-600 hover:text-sage-800 underline font-bold">Open Full Studio →</Link>
+      </div>
+      <div className="grid grid-cols-3 gap-1.5 mb-3">
+        <input type="text" value={label} onChange={(e) => setLabel(e.target.value)} className="px-2 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-lg" placeholder="label" />
+        <input type="text" value={message} onChange={(e) => setMessage(e.target.value)} className="px-2 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-lg" placeholder="message" />
+        <input type="text" value={color} onChange={(e) => setColor(e.target.value)} className="px-2 py-1.5 text-xs font-mono bg-stone-50 border border-stone-200 rounded-lg" placeholder="color" />
+      </div>
+      <div className="p-4 bg-stone-50 border border-stone-200 rounded-xl flex justify-center">
+        <img src={url} alt="Badge" />
+      </div>
+    </div>
+  );
+};
+
+// --- QuickChart Widget ---
+const QuickChartWidget = ({ args }) => {
+  const [chartType, setChartType] = useState(args?.chartType || 'bar');
+  const [title, setTitle] = useState(args?.title || 'Chart');
+  const [labels, setLabels] = useState(args?.labels || 'Jan, Feb, Mar, Apr');
+  const [values, setValues] = useState(args?.values || '10, 22, 18, 30');
+  const [imgError, setImgError] = useState(false);
+
+  const labelArr = labels.split(',').map(s => s.trim()).filter(Boolean);
+  const valArr = values.split(',').map(v => Number(v.trim()) || 0);
+  const cfg = {
+    type: chartType,
+    data: {
+      labels: labelArr,
+      datasets: [{ label: title, data: valArr, backgroundColor: '#2F5D45' }]
+    }
+  };
+  const chartUrl = `https://quickchart.io/chart?w=500&h=300&bkg=white&c=${encodeURIComponent(JSON.stringify(cfg))}`;
+  const maxV = Math.max(1, ...valArr);
+
+  return (
+    <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm mt-3 w-full max-w-md">
+      <div className="flex items-center justify-between mb-3 text-sage-800 font-extrabold text-sm border-b border-stone-100 pb-2">
+        <div className="flex items-center gap-2"><BarChart3 className="w-4 h-4 text-sage-600" /><span>QuickChart Studio</span></div>
+        <Link to="/quickchart-studio" className="text-xs text-sage-600 hover:text-sage-800 underline font-bold">Open Full Studio →</Link>
+      </div>
+      <div className="grid grid-cols-2 gap-1.5 mb-2">
+        <select value={chartType} onChange={(e) => { setChartType(e.target.value); setImgError(false); }} className="px-2 py-1 text-xs bg-stone-50 border border-stone-200 rounded-lg font-bold">
+          <option value="bar">Bar</option>
+          <option value="line">Line</option>
+          <option value="pie">Pie</option>
+          <option value="doughnut">Doughnut</option>
+        </select>
+        <input type="text" value={title} onChange={(e) => { setTitle(e.target.value); setImgError(false); }} className="px-2 py-1 text-xs bg-stone-50 border border-stone-200 rounded-lg" placeholder="Title" />
+        <input type="text" value={labels} onChange={(e) => { setLabels(e.target.value); setImgError(false); }} className="px-2 py-1 text-xs font-mono bg-stone-50 border border-stone-200 rounded-lg" placeholder="Labels" />
+        <input type="text" value={values} onChange={(e) => { setValues(e.target.value); setImgError(false); }} className="px-2 py-1 text-xs font-mono bg-stone-50 border border-stone-200 rounded-lg" placeholder="Values" />
+      </div>
+      {imgError ? (
+        <div className="p-3 rounded-xl border border-stone-200 bg-stone-50">
+          <div className="text-xs font-bold text-stone-700 mb-2 text-center">{title}</div>
+          <div className="flex items-end justify-around gap-2 h-28 pt-2 border-b border-stone-300">
+            {valArr.map((v, i) => (
+              <div key={i} className="flex flex-col items-center flex-1 h-full justify-end">
+                <div className="w-full max-w-[28px] bg-sage-700 rounded-t" style={{ height: `${Math.max(4, (Math.max(0, v) / maxV) * 100)}%` }} title={`${labelArr[i] || i}: ${v}`} />
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-around text-[10px] text-stone-500 mt-1">
+            {labelArr.map((l, i) => <span key={i} className="truncate max-w-[48px]">{l}</span>)}
+          </div>
+        </div>
+      ) : (
+        <img src={chartUrl} alt="QuickChart" onError={() => setImgError(true)} className="w-full rounded-xl border border-stone-200 bg-white" />
+      )}
+    </div>
+  );
+};
+
+// --- Reusable Link Widget for Heavy WASM / Camera Tools ---
+const ToolLinkWidget = ({ title, icon: Icon, to, desc }) => (
+  <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm mt-3 w-full max-w-md">
+    <div className="flex items-center gap-2 mb-2 text-sage-800 font-extrabold text-sm border-b border-stone-100 pb-2">
+      <Icon className="w-4 h-4 text-sage-600" />
+      <span>{title}</span>
+    </div>
+    <p className="text-xs text-stone-600 mb-3">{desc}</p>
+    <Link to={to} className="w-full flex items-center justify-center gap-2 py-2.5 bg-sage-900 hover:bg-sage-800 text-white rounded-xl text-xs font-bold">
+      <Zap className="w-3.5 h-3.5" /> Open {title}
+    </Link>
+  </div>
+);
+
+// --- SSL Lookup Widget ---
+const SslLookupWidget = ({ args }) => {
+  const [domain, setDomain] = useState(args?.domain || 'example.com');
+  const [subs, setSubs] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  const run = async () => {
+    setLoading(true);
+    try {
+      const set = new Set();
+      const cs = await fetch(`https://api.certspotter.com/v1/issuances?domain=${encodeURIComponent(domain)}&include_subdomains=true&expand=dns_names`).catch(() => null);
+      if (cs && cs.ok) {
+        const data = await cs.json();
+        (Array.isArray(data) ? data : []).forEach(c => (c.dns_names || []).forEach(n => set.add(n.trim())));
+      }
+      if (set.size === 0) {
+        const target = `https://crt.sh/?q=${encodeURIComponent(domain)}&output=json`;
+        let res;
+        try { res = await fetch(target); } catch { res = await fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(target)}`); }
+        if (res.ok) {
+          const data = await res.json();
+          (Array.isArray(data) ? data : []).forEach(c => String(c.name_value || '').split('\n').forEach(n => set.add(n.trim())));
+        }
+      }
+      setSubs(Array.from(set).slice(0, 12));
+    } finally { setLoading(false); }
+  };
+  useEffect(() => { run(); }, []);
+
+  return (
+    <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm mt-3 w-full max-w-md">
+      <div className="flex items-center justify-between mb-3 text-sage-800 font-extrabold text-sm border-b border-stone-100 pb-2">
+        <div className="flex items-center gap-2"><Shield className="w-4 h-4 text-sage-600" /><span>SSL &amp; Subdomain Lookup</span></div>
+        <Link to="/ssl-lookup" className="text-xs text-sage-600 underline font-bold">Full Tool →</Link>
+      </div>
+      <div className="flex gap-1.5 mb-2">
+        <input type="text" value={domain} onChange={(e) => setDomain(e.target.value)} className="flex-1 px-2.5 py-1.5 text-xs font-mono bg-stone-50 border border-stone-200 rounded-xl" />
+        <button type="button" onClick={run} className="px-3 py-1.5 bg-sage-900 text-white rounded-xl text-xs font-bold">Check</button>
+      </div>
+      {loading ? <p className="text-xs text-stone-400">Querying crt.sh...</p> : (
+        <div className="flex flex-wrap gap-1">{subs.map(s => <span key={s} className="px-2 py-0.5 bg-sage-50 border border-sage-200 rounded text-[10px] font-mono">{s}</span>)}</div>
+      )}
+    </div>
+  );
+};
+
+// --- HTTP Tester Widget ---
+const HttpTesterWidget = ({ args }) => {
+  const [url, setUrl] = useState(args?.url || 'https://httpbin.org/get');
+  const [resp, setResp] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const send = async () => {
+    setLoading(true);
+    try {
+      const r = await fetch(url);
+      setResp(await r.text());
+    } catch (e) { setResp(e.message); }
+    finally { setLoading(false); }
+  };
+
+  return (
+    <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm mt-3 w-full max-w-md">
+      <div className="flex items-center justify-between mb-3 text-sage-800 font-extrabold text-sm border-b border-stone-100 pb-2">
+        <div className="flex items-center gap-2"><Terminal className="w-4 h-4 text-sage-600" /><span>HTTP Request Tester</span></div>
+        <Link to="/http-tester" className="text-xs text-sage-600 underline font-bold">Full Tool →</Link>
+      </div>
+      <div className="flex gap-1.5 mb-2">
+        <input type="url" value={url} onChange={(e) => setUrl(e.target.value)} className="flex-1 px-2.5 py-1.5 text-xs font-mono bg-stone-50 border border-stone-200 rounded-xl" />
+        <button type="button" onClick={send} disabled={loading} className="px-3 py-1.5 bg-sage-900 text-white rounded-xl text-xs font-bold">{loading ? '...' : 'GET'}</button>
+      </div>
+      {resp && <pre className="p-2 bg-stone-900 text-stone-100 rounded-xl text-[10px] font-mono max-h-36 overflow-auto">{resp}</pre>}
+    </div>
+  );
+};
+
+// --- Package Inspector Widget ---
+const PackageInspectWidget = ({ args }) => {
+  const [registry, setRegistry] = useState(args?.registry || 'npm');
+  const [pkg, setPkg] = useState(args?.pkg || 'axios');
+  const [info, setInfo] = useState(null);
+
+  const inspect = async () => {
+    if (registry === 'npm') {
+      const r = await fetch(`https://api.npms.io/v2/package/${encodeURIComponent(pkg)}`);
+      if (r.ok) {
+        const j = await r.json();
+        setInfo({ name: j.collected?.metadata?.name, version: j.collected?.metadata?.version, desc: j.collected?.metadata?.description, score: Math.round((j.score?.final || 0) * 100) });
+      }
+    } else {
+      const r = await fetch(`https://pypi.org/pypi/${encodeURIComponent(pkg)}/json`);
+      if (r.ok) {
+        const j = await r.json();
+        setInfo({ name: j.info?.name, version: j.info?.version, desc: j.info?.summary });
+      }
+    }
+  };
+  useEffect(() => { inspect(); }, []);
+
+  return (
+    <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm mt-3 w-full max-w-md">
+      <div className="flex items-center justify-between mb-3 text-sage-800 font-extrabold text-sm border-b border-stone-100 pb-2">
+        <div className="flex items-center gap-2"><Boxes className="w-4 h-4 text-sage-600" /><span>Package Inspector</span></div>
+        <Link to="/package-inspector" className="text-xs text-sage-600 underline font-bold">Full Tool →</Link>
+      </div>
+      <div className="flex gap-1.5 mb-2">
+        <select value={registry} onChange={(e) => setRegistry(e.target.value)} className="px-2 py-1 text-xs font-bold bg-stone-50 border border-stone-200 rounded-xl">
+          <option value="npm">npm</option>
+          <option value="pypi">PyPI</option>
+        </select>
+        <input type="text" value={pkg} onChange={(e) => setPkg(e.target.value)} className="flex-1 px-2.5 py-1.5 text-xs font-mono bg-stone-50 border border-stone-200 rounded-xl" />
+        <button type="button" onClick={inspect} className="px-3 py-1.5 bg-sage-900 text-white rounded-xl text-xs font-bold">Go</button>
+      </div>
+      {info && (
+        <div className="p-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs">
+          <div className="font-bold text-stone-900">{info.name} <span className="text-sage-700">v{info.version}</span> {info.score !== undefined && `• Score ${info.score}%`}</div>
+          <p className="text-stone-500 mt-0.5 line-clamp-2">{info.desc}</p>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// --- Currency & Crypto Widget ---
+const CurrencyCryptoWidget = ({ args }) => {
+  const [from, setFrom] = useState(args?.from || 'USD');
+  const [to, setTo] = useState(args?.to || 'INR');
+  const [amount, setAmount] = useState(args?.amount || 100);
+  const [converted, setConverted] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    const amt = Number(amount) || 1;
+    if (!from || !to || from.length < 3 || to.length < 3) return;
+    if (from === to) {
+      setConverted(amt);
+      return;
+    }
+
+    (async () => {
+      try {
+        const res = await fetch(`https://api.frankfurter.dev/v1/latest?amount=${encodeURIComponent(amt)}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+        if (res.ok) {
+          const j = await res.json();
+          if (active && j?.rates?.[to] !== undefined) {
+            setConverted(j.rates[to]);
+            return;
+          }
+        }
+      } catch {
+        // Fallback below
+      }
+      try {
+        const er = await fetch(`https://open.er-api.com/v6/latest/${encodeURIComponent(from)}`);
+        if (er.ok) {
+          const j = await er.json();
+          const unitRate = j?.rates?.[to];
+          if (active && typeof unitRate === 'number') {
+            setConverted(Number((amt * unitRate).toFixed(4)));
+          }
+        }
+      } catch {
+        // Ignore transient network errors
+      }
+    })();
+
+    return () => { active = false; };
+  }, [from, to, amount]);
+
+  return (
+    <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm mt-3 w-full max-w-md">
+      <div className="flex items-center justify-between mb-3 text-sage-800 font-extrabold text-sm border-b border-stone-100 pb-2">
+        <div className="flex items-center gap-2"><Coins className="w-4 h-4 text-sage-600" /><span>Currency &amp; Crypto Rates</span></div>
+        <Link to="/currency-crypto" className="text-xs text-sage-600 underline font-bold">Full Tool →</Link>
+      </div>
+      <div className="grid grid-cols-3 gap-1.5 mb-2">
+        <input type="number" value={amount} onChange={(e) => setAmount(Number(e.target.value) || 1)} className="px-2 py-1 text-xs font-mono bg-stone-50 border border-stone-200 rounded-lg" />
+        <input type="text" value={from} onChange={(e) => setFrom(e.target.value.toUpperCase())} className="px-2 py-1 text-xs font-mono bg-stone-50 border border-stone-200 rounded-lg" />
+        <input type="text" value={to} onChange={(e) => setTo(e.target.value.toUpperCase())} className="px-2 py-1 text-xs font-mono bg-stone-50 border border-stone-200 rounded-lg" />
+      </div>
+      {converted !== null && <div className="p-3 bg-sage-50 border border-sage-200 rounded-xl font-mono font-black text-sage-900 text-sm">{amount} {from} = {converted} {to}</div>}
+    </div>
+  );
+};
+
+// --- DiceBear Avatar Widget ---
+const AvatarWidget = ({ args }) => {
+  const [seed, setSeed] = useState(args?.seed || 'UtilityBox');
+  const [style, setStyle] = useState(args?.style || 'notionists');
+  const url = `https://api.dicebear.com/9.x/${style}/svg?seed=${encodeURIComponent(seed)}`;
+
+  return (
+    <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm mt-3 w-full max-w-md">
+      <div className="flex items-center justify-between mb-3 text-sage-800 font-extrabold text-sm border-b border-stone-100 pb-2">
+        <div className="flex items-center gap-2"><UserCircle2 className="w-4 h-4 text-sage-600" /><span>DiceBear Avatar Studio</span></div>
+        <Link to="/avatar-generator" className="text-xs text-sage-600 underline font-bold">Full Studio →</Link>
+      </div>
+      <div className="flex gap-1.5 mb-3">
+        <input type="text" value={seed} onChange={(e) => setSeed(e.target.value)} className="flex-1 px-2.5 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-xl" />
+        <select value={style} onChange={(e) => setStyle(e.target.value)} className="px-2 py-1.5 text-xs font-bold bg-stone-50 border border-stone-200 rounded-xl">
+          {['notionists', 'avataaars', 'bottts', 'adventurer', 'pixel-art'].map(s => <option key={s} value={s}>{s}</option>)}
+        </select>
+      </div>
+      <div className="flex justify-center p-3 bg-stone-50 border border-stone-200 rounded-xl"><img src={url} alt="Avatar" className="w-28 h-28 rounded-2xl bg-white" /></div>
+    </div>
+  );
+};
+
+// --- Kroki Diagram Widget ---
+const DiagramWidget = ({ args }) => {
+  const [diagramType, setDiagramType] = useState(args?.diagramType || 'mermaid');
+  const [source, setSource] = useState(args?.source || 'flowchart LR\n  A[Start] --> B[Done]');
+  const [svg, setSvg] = useState('');
+
+  const render = async () => {
+    const r = await fetch(`https://kroki.io/${diagramType}/svg`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: source });
+    if (r.ok) setSvg(await r.text());
+  };
+  useEffect(() => { render(); }, []);
+
+  return (
+    <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm mt-3 w-full max-w-md">
+      <div className="flex items-center justify-between mb-3 text-sage-800 font-extrabold text-sm border-b border-stone-100 pb-2">
+        <div className="flex items-center gap-2"><Workflow className="w-4 h-4 text-sage-600" /><span>Kroki Diagram Renderer</span></div>
+        <Link to="/diagram-renderer" className="text-xs text-sage-600 underline font-bold">Full Studio →</Link>
+      </div>
+      <textarea rows="3" value={source} onChange={(e) => setSource(e.target.value)} className="w-full p-2 text-xs font-mono bg-stone-50 border border-stone-200 rounded-xl mb-2" />
+      <button type="button" onClick={render} className="w-full py-1.5 bg-sage-900 text-white rounded-xl text-xs font-bold mb-2">Render SVG</button>
+      {svg && <div className="p-2 bg-stone-50 border border-stone-200 rounded-xl overflow-auto [&>svg]:max-w-full [&>svg]:h-auto" dangerouslySetInnerHTML={{ __html: svg }} />}
+    </div>
+  );
+};
+
+// --- Cron Parser Widget ---
+const CronWidget = ({ args }) => {
+  const [expr, setExpr] = useState(args?.expr || '*/15 * * * *');
+  let human = '';
+  try { human = cronstrue.toString(expr); } catch (e) { human = e.message; }
+  return (
+    <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm mt-3 w-full max-w-md">
+      <div className="flex items-center justify-between mb-3 text-sage-800 font-extrabold text-sm border-b border-stone-100 pb-2">
+        <div className="flex items-center gap-2"><Clock className="w-4 h-4 text-sage-600" /><span>Cron Expression Parser</span></div>
+        <Link to="/cron-parser" className="text-xs text-sage-600 underline font-bold">Full Tool →</Link>
+      </div>
+      <input type="text" value={expr} onChange={(e) => setExpr(e.target.value)} className="w-full px-3 py-2 text-xs font-mono bg-stone-50 border border-stone-200 rounded-xl mb-2" />
+      <div className="p-2.5 bg-sage-50 border border-sage-200 rounded-xl text-xs font-bold text-sage-900">{human}</div>
+    </div>
+  );
+};
+
+// --- Fake Data Widget ---
+const FakeDataWidget = ({ args }) => {
+  const [format, setFormat] = useState(args?.format || 'json');
+  const [out, setOut] = useState('');
+
+  const gen = () => {
+    const rows = Array.from({ length: args?.count || 3 }, (_, i) => ({ id: i + 1, name: faker.person.fullName(), email: faker.internet.email().toLowerCase() }));
+    if (format === 'json') setOut(JSON.stringify(rows, null, 2));
+    else if (format === 'csv') setOut('id,name,email\n' + rows.map(r => `${r.id},"${r.name}",${r.email}`).join('\n'));
+    else setOut(rows.map(r => `INSERT INTO users (id, name, email) VALUES (${r.id}, '${r.name.replace(/'/g, "''")}', '${r.email}');`).join('\n'));
+  };
+  useEffect(() => { gen(); }, []);
+
+  return (
+    <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm mt-3 w-full max-w-md">
+      <div className="flex items-center justify-between mb-3 text-sage-800 font-extrabold text-sm border-b border-stone-100 pb-2">
+        <div className="flex items-center gap-2"><TableProperties className="w-4 h-4 text-sage-600" /><span>Fake Data Generator</span></div>
+        <Link to="/fake-data" className="text-xs text-sage-600 underline font-bold">Full Tool →</Link>
+      </div>
+      <div className="flex gap-1.5 mb-2">
+        <select value={format} onChange={(e) => setFormat(e.target.value)} className="px-2 py-1 text-xs font-bold bg-stone-50 border border-stone-200 rounded-lg">
+          <option value="json">JSON</option><option value="csv">CSV</option><option value="sql">SQL</option>
+        </select>
+        <button type="button" onClick={gen} className="px-3 py-1 bg-sage-900 text-white rounded-lg text-xs font-bold">Generate</button>
+      </div>
+      <pre className="p-2.5 bg-stone-50 border border-stone-200 rounded-xl text-[10px] font-mono max-h-36 overflow-auto">{out}</pre>
+    </div>
+  );
+};
+
+// --- Color & WCAG Contrast Widget ---
+const ColorContrastWidget = ({ args }) => {
+  const [fg, setFg] = useState(args?.fg || '#1E1D1A');
+  const [bg, setBg] = useState(args?.bg || '#F6F4EE');
+  const p1 = parseColor(fg);
+  const p2 = parseColor(bg);
+  const ratio = p1 && p2 ? wcagContrast(p1, p2).toFixed(2) : null;
+
+  return (
+    <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm mt-3 w-full max-w-md">
+      <div className="flex items-center justify-between mb-3 text-sage-800 font-extrabold text-sm border-b border-stone-100 pb-2">
+        <div className="flex items-center gap-2"><Contrast className="w-4 h-4 text-sage-600" /><span>Color &amp; WCAG Contrast</span></div>
+        <Link to="/color-contrast" className="text-xs text-sage-600 underline font-bold">Full Tool →</Link>
+      </div>
+      <div className="grid grid-cols-2 gap-2 mb-2">
+        <input type="text" value={fg} onChange={(e) => setFg(e.target.value)} className="px-2 py-1 text-xs font-mono bg-stone-50 border border-stone-200 rounded-lg" />
+        <input type="text" value={bg} onChange={(e) => setBg(e.target.value)} className="px-2 py-1 text-xs font-mono bg-stone-50 border border-stone-200 rounded-lg" />
+      </div>
+      {ratio && (
+        <div className="p-2.5 bg-stone-50 border border-stone-200 rounded-xl text-xs space-y-1">
+          <div className="font-bold">WCAG Contrast: <span className="font-mono text-sage-800">{ratio}:1</span> ({Number(ratio) >= 4.5 ? 'AA Pass' : 'AA Fail'})</div>
+          <div className="font-mono text-[10px] text-stone-500">{formatHex(p1)} • {formatRgb(p1)} • {formatHsl(p1)}</div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// --- Postal PIN Code Lookup Widget ---
+const PincodeWidget = ({ args }) => {
+  const [query, setQuery] = useState(args?.query || '110001');
+  const [offices, setOffices] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  const run = async (q = query) => {
+    if (!q.trim()) return;
+    setLoading(true);
+    try {
+      const isPin = /^\d{6}$/.test(q.trim());
+      const res = await fetch(`https://api.postalpincode.in/${isPin ? 'pincode' : 'postoffice'}/${encodeURIComponent(q.trim())}`);
+      if (res.ok) {
+        const json = await res.json();
+        setOffices(json?.[0]?.PostOffice?.slice(0, 6) || []);
+      }
+    } finally { setLoading(false); }
+  };
+  useEffect(() => { run(query); }, []);
+
+  return (
+    <div className="bg-white p-5 rounded-2xl border border-stone-200 shadow-sm mt-3 w-full max-w-md">
+      <div className="flex items-center justify-between mb-3 text-sage-800 font-extrabold text-sm border-b border-stone-100 pb-2">
+        <div className="flex items-center gap-2"><MapPin className="w-4 h-4 text-sage-600" /><span>Postal PIN Code Lookup</span></div>
+        <Link to="/pincode-lookup" className="text-xs text-sage-600 underline font-bold">Full Tool →</Link>
+      </div>
+      <div className="flex gap-1.5 mb-2">
+        <input type="text" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="6-digit PIN or branch..." className="flex-1 px-2.5 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-xl" />
+        <button type="button" onClick={() => run(query)} className="px-3 py-1.5 bg-sage-900 text-white rounded-xl text-xs font-bold">Search</button>
+      </div>
+      {loading ? <p className="text-xs text-stone-400">Looking up...</p> : (
+        <div className="space-y-1.5 max-h-40 overflow-y-auto services-scrollbar">
+          {offices.map((o, i) => (
+            <div key={i} className="p-2 bg-stone-50 border border-stone-200 rounded-xl text-xs flex justify-between gap-2">
+              <div><div className="font-bold text-stone-800">{o.Name}</div><div className="text-[10px] text-stone-500">{o.District}, {o.State}</div></div>
+              <span className="font-mono font-bold text-sage-700">{o.Pincode}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
 
 export default AiChat;
